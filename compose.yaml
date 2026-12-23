@@ -1,0 +1,13 @@
+services:
+  visiondeck:
+    build: .
+    container_name: visiondeck
+    restart: unless-stopped
+    ports:
+      - "8015:8015"
+    env_file:
+      - .env
+    volumes:
+      - ./backend/data:/app/data
+      # Optional: mount docker.sock read-only to show running container count
+      # - /var/run/docker.sock:/var/run/docker.sock:ro

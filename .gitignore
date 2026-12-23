@@ -1,0 +1,26 @@
+# Secrets & Runtime Data (NEVER commit!)
+.env
+.env.*
+!.env.example
+backend/data/
+*.db
+*.sqlite
+*.log
+*.tar.gz
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+.vite/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

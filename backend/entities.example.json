@@ -1,0 +1,46 @@
+{
+  "ha_entities": {
+    "weather": "weather.home",
+    "living_temp": "sensor.living_room_temperature",
+    "living_hum": "sensor.living_room_humidity",
+    "room2_temp": "sensor.studio_temperature",
+    "room2_hum": "sensor.studio_humidity",
+    "steps": "sensor.health_steps_today",
+    "heart_rate": "sensor.health_heart_rate",
+    "living_light": "switch.living_room_light",
+    "bedroom_light": "switch.bedroom_light",
+    "midea_ac": "climate.living_room_ac",
+    "dehumidifier": "humidifier.dehumidifier",
+    "heater": "climate.bedroom_heater",
+    "xiaoai": "media_player.smart_speaker",
+    "x2d_online": "binary_sensor.bambu_printer_online",
+    "x2d_status": "sensor.bambu_printer_print_status",
+    "x2d_progress": "sensor.bambu_printer_print_progress",
+    "x2d_remaining": "sensor.bambu_printer_remaining_time",
+    "x2d_filename": "sensor.bambu_printer_gcode_filename",
+    "x2d_left_nozzle": "sensor.bambu_printer_left_nozzle_temperature",
+    "x2d_right_nozzle": "sensor.bambu_printer_right_nozzle_temperature",
+    "x2d_chamber": "sensor.bambu_printer_chamber_temperature",
+    "x2d_bed": "sensor.bambu_printer_bed_temperature",
+    "x2d_light": "light.bambu_printer_chamber_light",
+    "x2d_camera": "camera.bambu_printer_camera"
+  },
+  "ams_trays": [
+    ["AMS1-1", "sensor.bambu_ams_1_tray_1"],
+    ["AMS1-2", "sensor.bambu_ams_1_tray_2"],
+    ["AMS1-3", "sensor.bambu_ams_1_tray_3"],
+    ["AMS1-4", "sensor.bambu_ams_1_tray_4"],
+    ["AMS2-1", "sensor.bambu_ams_2_tray_1"],
+    ["AMS2-2", "sensor.bambu_ams_2_tray_2"],
+    ["AMS2-3", "sensor.bambu_ams_2_tray_3"],
+    ["AMS2-4", "sensor.bambu_ams_2_tray_4"]
+  ],
+  "nas_drives": [
+    ["HDD1", "sensor.nas_drive_1_temperature"],
+    ["HDD2", "sensor.nas_drive_2_temperature"],
+    ["HDD3", "sensor.nas_drive_3_temperature"],
+    ["HDD4", "sensor.nas_drive_4_temperature"],
+    ["HDD5", "sensor.nas_drive_5_temperature"],
+    ["NVMe", "sensor.nas_m2_drive_1_temperature"]
+  ]
+}
