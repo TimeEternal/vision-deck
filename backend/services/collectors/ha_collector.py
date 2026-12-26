@@ -70,12 +70,20 @@ class HomeAssistantCollector(DataCollector):
         }
 
     def _parse_health(self, by_id: Dict[str, Any]) -> Dict[str, Any]:
+        weight_ent = self._entity(by_id, "body_weight")
+        weight_attrs = weight_ent.get("attributes") or {}
         return {
             "steps": int(safe_float(self._val(by_id, "steps"), 0) or 0),
             "heart_rate": int(safe_float(self._val(by_id, "heart_rate"), 0) or 0),
             "calories": int(safe_float(self._val(by_id, "calories"), 0) or 0),
             "sleep_score": int(safe_float(self._val(by_id, "sleep_score"), 0) or 0),
             "sleep_duration": safe_float(self._val(by_id, "sleep_duration")),
+            "weight_kg": safe_float(self._val(by_id, "body_weight")),
+            "body_fat_pct": safe_float(self._val(by_id, "body_fat")),
+            "bmi": safe_float(self._val(by_id, "body_bmi")),
+            "muscle_mass_kg": safe_float(self._val(by_id, "muscle_mass")),
+            "body_score": safe_float(self._val(by_id, "body_score")),
+            "weight_measured_at": weight_attrs.get("measured_at") or weight_ent.get("last_updated"),
         }
 
     def _parse_controls(self, by_id: Dict[str, Any]) -> List[Dict[str, Any]]:

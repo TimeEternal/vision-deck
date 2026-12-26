@@ -1,16 +1,16 @@
 <div align="center">
 
-# VisionDeck
+# VisionDeck v3.0
 
 **Apple VisionOS 风格全屋智能家居 + Homelab 战情物理中控屏**
 
 专为闲置老笔记本（如 ThinkPad E545 / Debian 13 XFCE）打造的零边框全屏空间仪表盘。  
-聚合 **Bing 每日壁纸 / Windows 聚焦**、**Home Assistant**、**拓竹 Bambu Lab + 双 AMS**、**Proxmox VE**、**黑群晖 DSM**、**Uptime Kuma**、**Netdata**、**qBittorrent**、**Emby**、**Navidrome**、**Spoolman** 与 **RomM**。
+聚合 **Bing 每日壁纸 / Windows 聚焦**、**Home Assistant（含华为手表 & Scale 3 体脂秤）**、**拓竹 Bambu Lab + 双 AMS**、**Proxmox VE**、**黑群晖 DSM**、**Uptime Kuma**、**Netdata**、**qBittorrent**、**Emby**、**Navidrome**、**Spoolman** 与 **RomM**。
 
 [![CI](https://github.com/TimeEternal/vision-deck/actions/workflows/ci.yml/badge.svg)](https://github.com/TimeEternal/vision-deck/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-sky.svg)](LICENSE)
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![React + Tailwind](https://img.shields.io/badge/Frontend-React%2018%20%2B%20Tailwind-38bdf8?logo=react&logoColor=white)](https://react.dev/)
+[![React + Tailwind](https://img.shields.io/badge/Frontend-React%2018%20%2B%20Framer%20Motion-38bdf8?logo=react&logoColor=white)](https://react.dev/)
 
 </div>
 
@@ -18,8 +18,8 @@
 
 ## 实机效果与视觉预览
 
-### ThinkPad E545（1366×768 · Debian 13 GPU Kiosk）实机截屏
-> 实时接入 Home Assistant、拓竹 X2D + 双 AMS 2 Pro、PVE-8505、群晖 SA6400（6 盘实时温度）、Uptime Kuma、qBittorrent、Emby、Navidrome 与 Bing 每日壁纸（高透光 VisionOS 液态毛玻璃）：
+### ThinkPad E545（1366×768 · Debian 13 GPU Kiosk）v3.0 实机截屏
+> 实时接入 Home Assistant、华为健康（手表 + Scale 3 体脂秤）、拓竹 X2D + 双 AMS 2 Pro、PVE-8505、群晖 SA6400（6 盘实时温度）、Uptime Kuma、qBittorrent、Emby、Navidrome、摄像头人体感应与 Bing 每日壁纸：
 
 ![ThinkPad E545 实机截屏](docs/images/live-e545.png)
 
@@ -29,41 +29,51 @@
 
 ---
 
-## 核心特性
+## 核心特性（v3.0）
 
 | 模块 | 功能亮点 |
 | :--- | :--- |
-| **动态壁纸引擎** | 自动抓取 **Bing 每日壁纸** 与 **Windows 聚焦（Spotlight）** 高清风景图并本地磁盘缓存（自动清理多余旧图）；**24/7 Kiosk 常开每 2 小时自动同步当日新图**，采用**双层预加载 1.2s 交叉淡入淡出**无闪烁切换（默认 10 分钟轮播），支持「纯净壁纸时钟」客厅模式 |
-| **高透光液态毛玻璃** | 仿 Apple VisionOS / macOS 空间玻璃质感：低遮罩高透光底色 + `blur(15px)` 自然散射 + **45° 方向性镜面高光描边（Specular Rim Light）**，壁纸光影柔和穿透卡片且文字清晰锐利 |
-| **全屋智能中控** | 直连 Home Assistant 状态与服务 API，支持一键控制灯光、空调、除湿机、电暖器、音箱，顶部悬浮双房间温湿度与个人健康步数/心率 |
-| **3D 打印工作台** | 紧凑型 **拓竹 Bambu Lab（X2D / X1 / P1 / H2D）** 卡片：实时仓内摄像头画面、双喷嘴/仓温监控、双 AMS 8 槽彩色耗材圆点、支持空闲自动折叠及点击放大；内置 **Spoolman 耗材余量墙** |
-| **Homelab 战情监控** | 直连 **Proxmox VE API**（宿主机 CPU/内存）、**Netdata**（实时双向流量曲线）、**Uptime Kuma**（原生 `/metrics` 精准统计与异常告警）、**群晖 DSM**（卷容量与全盘实时温度） |
-| **智能影音卡片** | **该空的时候空**：空闲态极简留白；一旦 **Emby** 或 **Navidrome** 开始播放，自动展开高清海报/专辑封面、剧集季集/无损音质徽章、实时进度条（本地秒级平滑插值）与音频律动条；集成 **qBittorrent** 做种与速率 |
-| **防卡死页内浮窗** | 针对 Chromium `--kiosk` 模式优化：点击 Navidrome / Emby / Spoolman / RomM 全部在**页内 VisionOS 毛玻璃浮窗**打开，支持右上角一键关闭与全局 **`Esc`** 返回总览 |
-| **老本护机 & 常亮控制** | 一键脚本自动配置 ThinkPad **`tlp` 电池 60%–75% 充电阈值**防鼓包、关闭 `xfce4-power-manager` 自动 DPMS 熄屏保持大屏常亮，同时保留底部 Dock 月亮按钮与硬件 API 按需手动/联动熄屏 |
+| **Apple VisionOS 空间交互** | 高透光液态毛玻璃 + 45° 镜面高光描边；基于 **Framer Motion** 实现 Dock 栏液态弹簧滑块、模态窗阻尼进出场与家电按压回弹；基于 **NumberFlow** 实现大时钟丝滑滚轮翻页；基于 **Sonner** 实现可堆叠毛玻璃通知栈 |
+| **影音沉浸接管屏** | 播放开始**自动全屏接管**，点击或按 `Esc` 退回总览（同一首/同一集不重复抢屏）：<br>• **Emby 影院模式**：高清电影海报 + 全屏剧照背景 + 分辨率/HDR 徽章 + 实时进度条<br>• **Navidrome 黑胶歌词屏**：旋转黑胶封面流光 + OpenSubsonic `getLyricsBySongId` 实时同步滚动 LRC 歌词 |
+| **全屋事件灵动弹窗 + 语音播报** | 插件化规则引擎实时检测 **拓竹 X2D 打印完成/暂停告警**、**华为 Scale 3 新称重对比（较上次 ±kg）**、**Emby 新片入库** 与 **Uptime Kuma 服务离线**；支持通过主机内置扬声器（`edge-tts` + PulseAudio）语音播报，夜间自动静音 |
+| **三段式摄像头人体感应** | 零外部依赖纯 Python V4L2（`/dev/video0` YUYV 帧差分 + 暗光自适应增益 + 亮度跳变防自激）：<br>• **人来/挥手**：立即点亮屏幕并温和亮起总览（夜间柔和 `45%` 亮度）<br>• **短暂离开（2 分钟）**：夜间自动回落至 `15%` 极简护眼时钟<br>• **长期无人（15 分钟）**：DPMS 自动熄屏（影音播放期间不息屏） |
+| **夜间护眼自动模式** | 按时间段（如 `23:00–07:00`）或 **21 点后客厅主灯关闭** 自动进入纯黑暖色极简时钟，并联动 `brightnessctl` 自动调节物理屏幕背光 |
+| **全屋智能 & 3D 打印工作台** | 直连 Home Assistant 状态与服务 API，支持一键控灯/空调/除湿机/电暖器/音箱；顶部悬浮双房间温湿度与华为健康（步数/心率/体脂秤）；紧凑型拓竹 X2D 实时摄像头 + 双 AMS 8 槽耗材圆点 + **Spoolman 耗材库** |
+| **Homelab 战情监控** | 直连 **Proxmox VE API**、**Netdata**（双向流量曲线）、**Uptime Kuma**（`/metrics` 统计）、**群晖 DSM**（卷容量与全盘实时温度）与 **qBittorrent** 做种速率 |
+| **动态壁纸引擎 & 老本护机** | 自动抓取 **Bing 每日壁纸** & **Windows 聚焦** 并本地缓存、1.2s 双层无闪烁淡入淡出；一键脚本自动配置 ThinkPad `tlp` 电池 60%–75% 充电阈值防鼓包 |
 
 ---
 
 ## 系统架构与设计模式
 
-项目前后端均按职责清晰分层，避免单体脚本难以维护的问题：
+项目前后端遵循清晰的分层与经典设计模式，避免巨石文件与模块循环依赖：
+
+| 层级 | 模块 | 采用的设计模式 | 职责说明 |
+| :--- | :--- | :--- | :--- |
+| **后端组合根** | `backend/app.py` | **Composition Root + Observer** | 统一挂载路由、生命周期任务，并在启动时解耦绑定 `PresenceWatcher` ↔ `NightModeController` 双向回调 |
+| **硬件抽象层** | `backend/services/hardware.py` | **Adapter + Strategy** | `LumaFrameSampler` / `V4l2YuyvSampler` 封装 Linux V4L2 摄像头采集；`DisplayController` 封装 `brightnessctl` 与 X11 DPMS |
+| **事件规则层** | `backend/services/event_rules.py` + `events.py` | **Strategy + Repository + Mediator** | 独立可扩展的 `EventRule` 规则类（X2D / 体脂秤 / Emby / Kuma）+ `EventStateRepository` 持久化基线 + `EventEngine` 事件总线 |
+| **数据聚合层** | `backend/services/aggregator.py` + `collectors/` | **Facade + Adapter + TTLCache** | 并发聚合 9 路异构数据源并做异常隔离与分层缓存 |
+| **壁纸与配置** | `services/wallpaper.py` + `config.py` | **Strategy + Repository** | Bing / Spotlight 策略抓取；`SettingsRepository` 管理配置读写与敏感字段脱敏 |
+| **前端状态层** | `frontend/src/hooks/` | **Custom Hooks（关注点分离）** | 拆分为 `useDashboard` / `useImmersiveMedia` / `useNightPresence` / `useEventAlerts` / `useCrossfadeWallpaper` / `useNavidromeLyrics` |
+| **前端视图层** | `components/common/` + `components/overlays/` | **Composition + Strategy** | 复用 `RollingClock`、`GlassModal`；`ImmersiveMediaView` 按媒体源分发 `EmbyCinemaScene` / `NavidromeVinylScene` |
 
 ```mermaid
 flowchart LR
   subgraph E545["ThinkPad E545 (Debian 13 + Chromium GPU Kiosk)"]
-    UI["React 18 + Tailwind SPA<br/>(Custom Hooks + Domain Widgets)"]
-    API["FastAPI Routers<br/>(dashboard / wallpapers / media / ha / host)"]
-    AGG["DashboardAggregator<br/>(Facade Pattern)"]
-    WP["WallpaperService<br/>(Strategy Pattern: Bing / Spotlight)"]
-    REPO["SettingsRepository + entities.json<br/>(Repository Pattern)"]
+    UI["React 18 + Framer Motion + NumberFlow + Sonner<br/>(Custom Hooks + Shared GlassModal/RollingClock)"]
+    API["FastAPI Routers<br/>(dashboard / wallpapers / media / ha / host / events)"]
+    AGG["DashboardAggregator (Facade)"]
+    EVT["EventEngine (Mediator) + EventRules (Strategy) + Edge-TTS"]
+    HW["PresenceWatcher + NightModeController<br/>↔ Hardware Adapters (V4L2 / DPMS / Backlight)"]
     UI --> API
     API --> AGG
-    API --> WP
-    API --> REPO
+    AGG --> EVT
+    AGG --> HW
   end
 
   subgraph LAN["Homelab & Smart Home LAN"]
-    HA["Home Assistant<br/>(Smart Home / Bambu X2D / DSM)"]
+    HA["Home Assistant<br/>(Smart Home / Bambu X2D / Huawei Health & Scale 3 / DSM)"]
     PVE["Proxmox VE API"]
     KUMA["Uptime Kuma /metrics"]
     NET["Netdata"]
@@ -82,20 +92,31 @@ flowchart LR
 ```text
 vision-dashboard/
 ├── backend/
-│   ├── app.py                        # 极简 FastAPI 入口（~30行）
+│   ├── app.py                        # Composition Root：FastAPI 入口、生命周期与 Observer 装配
 │   ├── config.py                     # Repository 模式：配置读写、环境变量回退与脱敏
-│   ├── entities.py                   # 声明式实体注册表（自动加载私有 data/entities.json）
-│   ├── entities.example.json         # 脱敏实体映射模板
-│   ├── routers/                      # 路由分层：dashboard / wallpapers / media / ha / host
+│   ├── entities.py                   # 声明式 HA 实体注册表（自动加载私有 data/entities.json）
+│   ├── entities.example.json         # 脱敏实体映射模板（含 Scale 3 体脂秤）
+│   ├── routers/                      # 路由分层：dashboard / wallpapers / media / ha / host / events
 │   └── services/
+│       ├── hardware.py               # Adapter 模式：V4L2 YUYV 摄像头采样 + Backlight/DPMS 控制
+│       ├── event_rules.py            # Strategy + Repository：X2D / 体脂秤 / Emby / Kuma 事件规则
+│       ├── events.py                 # Mediator 模式：全屋事件引擎与 TTS 播报分发
+│       ├── presence.py               # 三段式人体感应与暗光自适应状态机
+│       ├── night_mode.py             # 夜间护眼三段亮度控制器
+│       ├── tts.py                    # Edge-TTS + PulseAudio 本地扬声器播报服务
 │       ├── cache.py                  # 泛型 TTLCache<T>
 │       ├── wallpaper.py              # Strategy 模式：Bing & Windows Spotlight 壁纸引擎
 │       ├── aggregator.py             # Facade 模式：并发聚合与异常隔离
 │       └── collectors/               # Adapter 模式：ha / infra / media 采集器
 ├── frontend/src/
-│   ├── hooks/                        # useClock / useWallpapers / useDashboard
+│   ├── hooks/                        # useClock / useWallpapers / useDashboard / useCrossfadeWallpaper
+│   │                                 # useImmersiveMedia / useNightPresence / useEventAlerts / useNavidromeLyrics
 │   ├── utils/                        # format.ts 格式化工具
-│   └── components/                   # 独立业务卡片 + overlays/* 浮层视图
+│   └── components/
+│       ├── common/                   # RollingClock / GlassModal 公共基础组件
+│       ├── overlays/                 # ImmersiveMediaView / EmbyCinemaScene / NavidromeVinylScene
+│       │                             # EventAlertBanner / NightClockView / X2DModal / SpoolmanModal / ...
+│       └── *.tsx                     # 独立业务卡片与 DockBar / SettingsModal
 ├── scripts/
 │   └── setup-e545.sh                 # Debian 13 XFCE 老笔记本一键 Kiosk 部署脚本
 ├── Dockerfile & compose.yaml         # 多阶段 Docker 容器构建
@@ -113,13 +134,14 @@ vision-dashboard/
    git clone https://github.com/TimeEternal/vision-deck.git /opt/vision-dashboard
    cd /opt/vision-dashboard
    ```
-2. 构建前端静态资源：
+2. 构建前端静态资源并安装后端依赖：
    ```bash
    cd frontend && npm ci && npm run build && cd ..
+   python3 -m venv .venv && .venv/bin/pip install -r backend/requirements.txt
    ```
 3. 准备私有配置（两种方式二选一）：
    - 复制 `.env.example` 为 `.env` 并填入你的局域网地址与 Token；
-   - 或直接运行后在页面右下角 **设置（齿轮）** 中可视化填写（自动加密/脱敏保存于 `backend/data/settings.json`）。
+   - 或直接运行后在页面右下角 **设置（齿轮）** 中可视化填写（自动脱敏保存于 `backend/data/settings.json`）。
    - 如需自定义 Home Assistant 实体 ID，复制 `backend/entities.example.json` 为 `backend/data/entities.json` 按实际实体修改。
 4. 运行一键 Kiosk 安装脚本（安装 Chromium GPU Kiosk、`tlp` 电池锁电、防休眠、`visiondeck.service`）：
    ```bash
@@ -156,19 +178,27 @@ docker compose up -d --build
 
 ---
 
-## 硬件屏幕控制 API（可联动 Home Assistant）
+## 硬件与事件控制 API（可联动 Home Assistant）
 
-当运行在 Linux 笔记本本地时，VisionDeck 自动暴露以下硬件接口，方便接入 HA `rest_command` 实现语音开关屏或告警自动亮屏：
+当运行在 Linux 笔记本本地时，VisionDeck 自动暴露以下接口，方便接入 HA `rest_command` 或外部脚本：
 
 ```bash
-# 查询电池电量与当前背光亮度
+# 查询电池电量、背光亮度、摄像头人体感应与 TTS 状态
 curl http://<E545-IP>:8015/api/host/status
+curl http://<E545-IP>:8015/api/host/presence
 
 # 调节背光亮度（5 ~ 100）
 curl -X POST http://<E545-IP>:8015/api/host/brightness -H "Content-Type: application/json" -d '{"percent": 75}'
 
 # 控制屏幕熄屏 / 唤醒（mode: on | off | day | night）
 curl -X POST http://<E545-IP>:8015/api/host/screen -H "Content-Type: application/json" -d '{"mode": "off"}'
+
+# 切换夜间护眼模式（mode: auto | on | off，ttl_min 为临时覆盖分钟数）
+curl -X POST http://<E545-IP>:8015/api/host/night-mode -H "Content-Type: application/json" -d '{"mode": "auto"}'
+
+# 触发自定义扬声器语音播报 / 测试事件弹窗
+curl -X POST http://<E545-IP>:8015/api/events/test-tts -H "Content-Type: application/json" -d '{"text": "拓竹 X2D 打印已完成"}'
+curl -X POST http://<E545-IP>:8015/api/events/test -H "Content-Type: application/json" -d '{"kind": "x2d_finish", "speak": true}'
 ```
 
 ---

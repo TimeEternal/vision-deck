@@ -2,6 +2,7 @@ import React from 'react'
 import { Image as ImageIcon } from 'lucide-react'
 import { DashboardData, WallpaperItem } from '../../types'
 import { WEATHER_CN } from '../../utils/format'
+import { RollingClock } from '../common/RollingClock'
 
 interface WallpaperCinemaViewProps {
   timeStr: string
@@ -29,7 +30,7 @@ export const WallpaperCinemaView: React.FC<WallpaperCinemaViewProps> = ({
       className="relative z-10 w-full h-full flex flex-col justify-between p-12 cursor-pointer"
     >
       <div className="text-shadow-hero">
-        <div className="text-[7rem] leading-none font-extralight tracking-tight">{timeStr}</div>
+        <RollingClock timeStr={timeStr} className="text-[7rem]" colonClassName="opacity-80 mx-1" />
         <div className="mt-3 text-xl font-light text-white/85 flex items-center gap-3">
           <span>{dateStr}</span>
           {weather?.temperature != null && (

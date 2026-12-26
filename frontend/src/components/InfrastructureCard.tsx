@@ -70,7 +70,7 @@ export const InfrastructureCard: React.FC<InfrastructureCardProps> = ({ data }) 
       </div>
       <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mb-3">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-sky-400 to-indigo-400 transition-all"
+          className="h-full rounded-full bg-gradient-to-r from-sky-400 to-indigo-400 transition-all duration-700"
           style={{ width: `${Math.min(100, hostCpu || 10)}%` }}
         />
       </div>

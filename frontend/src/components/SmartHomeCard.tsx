@@ -1,4 +1,5 @@
 import React from 'react'
+import { motion } from 'framer-motion'
 import { Droplets, Flame, Home, Lamp, Lightbulb, Snowflake, Volume2 } from 'lucide-react'
 import { SmartControl } from '../types'
 
@@ -60,11 +61,14 @@ export const SmartHomeCard: React.FC<SmartHomeCardProps> = ({
       </div>
       <div className="grid grid-cols-3 gap-2">
         {list.map((ctrl) => (
-          <button
+          <motion.button
             key={ctrl.id}
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.95 }}
+            transition={{ type: 'spring', stiffness: 450, damping: 26 }}
             disabled={busyId === ctrl.id}
             onClick={() => onToggle(ctrl)}
-            className={`rounded-2xl px-2.5 py-2 xl:px-3 xl:py-2.5 text-left flex items-center gap-2 transition-all ${
+            className={`rounded-2xl px-2.5 py-2 xl:px-3 xl:py-2.5 text-left flex items-center gap-2 transition-colors ${
               ctrl.active ? ACCENT_GLOW[ctrl.accent] || ACCENT_GLOW.indigo : 'vision-pill'
             } ${busyId === ctrl.id ? 'opacity-60' : ''}`}
           >
@@ -83,7 +87,7 @@ export const SmartHomeCard: React.FC<SmartHomeCardProps> = ({
                 {ctrl.status}
               </div>
             </div>
-          </button>
+          </motion.button>
         ))}
       </div>
     </div>

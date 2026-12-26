@@ -19,6 +19,10 @@ from services.collectors.media_collectors import (
     QbitCollector,
     SpoolmanCollector,
 )
+from services.events import event_engine
+from services.night_mode import night_mode_controller
+from services.presence import presence_watcher
+from services.tts import tts_announcer
 
 
 class DashboardAggregator:
@@ -39,6 +43,27 @@ class DashboardAggregator:
         for collector, result in zip(self._collectors, results):
             payload[collector.name] = result if isinstance(result, dict) else {"connected": False}
 
+        # Evaluate automatic Eye-Care Night Mode & synchronize backlight
+        night_mode = night_mode_controller.evaluate(payload.get("ha") or {}, settings=settings)
+        payload["night_mode"] = night_mode
+
+        # Keep presence watcher aware of active media playback (prevents sleeping mid-movie)
+        emby_active = bool((payload.get("emby") or {}).get("session"))
+        navi_active = bool((payload.get("navidrome") or {}).get("playing"))
+        presence_watcher.notify_media_active(emby_active or navi_active)
+
+        # Observe transitions for Dynamic Island event alerts & TTS
+        payload["events"] = event_engine.process_snapshot(
+            payload,
+            is_night=bool(night_mode.get("active")),
+            settings=settings,
+        )
+
+        payload["host"] = {
+            "presence": presence_watcher.status(night_awake=bool(night_mode.get("presence_awake"))),
+            "tts": tts_announcer.status(),
+        }
+
         payload["links"] = {
             "spoolman": settings["spoolman_url"],
             "romm": settings["romm_url"],
@@ -51,6 +76,11 @@ class DashboardAggregator:
         payload["prefs"] = {
             "wallpaper_interval_min": settings["wallpaper_interval_min"],
             "auto_collapse_x2d_idle": settings["auto_collapse_x2d_idle"],
+            "auto_immersive_media": settings["auto_immersive_media"],
+            "event_alerts_enabled": settings["event_alerts_enabled"],
+            "tts_enabled": settings["tts_enabled"],
+            "camera_wake_enabled": settings["camera_wake_enabled"],
+            "night_mode_enabled": settings["night_mode_enabled"],
         }
         return payload
 

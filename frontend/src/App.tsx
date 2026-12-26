@@ -1,9 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, MotionConfig } from 'framer-motion'
 import { Sparkles } from 'lucide-react'
+import { Toaster, toast } from 'sonner'
 import { DockTab, EmbeddedAppTarget } from './types'
 import { useClock } from './hooks/useClock'
 import { useWallpapers } from './hooks/useWallpapers'
 import { useDashboard } from './hooks/useDashboard'
+import { useCrossfadeWallpaper } from './hooks/useCrossfadeWallpaper'
+import { useImmersiveMedia } from './hooks/useImmersiveMedia'
+import { useNightPresence } from './hooks/useNightPresence'
+import { useEventAlerts } from './hooks/useEventAlerts'
 import { HeroClock } from './components/HeroClock'
 import { SmartHomeCard } from './components/SmartHomeCard'
 import { MediaDownloadsCard } from './components/MediaDownloadsCard'
@@ -16,69 +22,65 @@ import { X2DModal } from './components/overlays/X2DModal'
 import { SpoolmanModal } from './components/overlays/SpoolmanModal'
 import { EmbeddedAppModal } from './components/overlays/EmbeddedAppModal'
 import { WallpaperCinemaView } from './components/overlays/WallpaperCinemaView'
+import { ImmersiveMediaView } from './components/overlays/ImmersiveMediaView'
+import { EventAlertBanner } from './components/overlays/EventAlertBanner'
+import { NightClockView } from './components/overlays/NightClockView'
 
 export default function App() {
   const { timeStr, dateStr } = useClock()
   const [activeTab, setActiveTab] = useState<DockTab>('overview')
   const [embeddedApp, setEmbeddedApp] = useState<EmbeddedAppTarget | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [toast, setToast] = useState<string | null>(null)
 
   const showToast = useCallback((msg: string) => {
-    setToast(msg)
-    setTimeout(() => setToast(null), 2600)
+    toast(msg, {
+      icon: <Sparkles className="w-3.5 h-3.5 text-sky-300" />,
+      duration: 2600,
+    })
   }, [])
 
   const openSettings = useCallback(() => setSettingsOpen(true), [])
+  const blockedByModal = settingsOpen || !!embeddedApp
 
   const { data, busyId, camTick, elapsedOffsetSec, refresh, toggleControl, toggleX2DLight } =
     useDashboard(showToast, openSettings)
 
   const wallpapers = useWallpapers(data?.prefs?.wallpaper_interval_min || 10, showToast)
+  const { activeBgUrl, prevBgUrl, bgFading } = useCrossfadeWallpaper(wallpapers.current?.url || null)
 
-  // True dual-layer crossfade wallpaper state (preloads incoming image before fading)
-  const [activeBgUrl, setActiveBgUrl] = useState<string | null>(null)
-  const [prevBgUrl, setPrevBgUrl] = useState<string | null>(null)
-  const [bgFading, setBgFading] = useState(false)
+  const { mediaPlaying, enterImmersive, exitImmersive } = useImmersiveMedia({
+    data,
+    activeTab,
+    blockedByModal,
+    setActiveTab,
+  })
 
-  useEffect(() => {
-    const nextUrl = wallpapers.current?.url || null
-    if (!nextUrl || nextUrl === activeBgUrl) return
-    let cancelled = false
-    const img = new Image()
-    img.onload = () => {
-      if (cancelled) return
-      setPrevBgUrl(activeBgUrl)
-      setActiveBgUrl(nextUrl)
-      setBgFading(true)
-      const t = setTimeout(() => {
-        if (!cancelled) {
-          setBgFading(false)
-          setPrevBgUrl(null)
-        }
-      }, 1300)
-      return () => clearTimeout(t)
-    }
-    img.onerror = () => {
-      if (!cancelled) setActiveBgUrl(nextUrl)
-    }
-    img.src = nextUrl
-    return () => {
-      cancelled = true
-    }
-  }, [wallpapers.current?.url, activeBgUrl])
+  const { showNightClock, toggleNightMode, exitNightClock } = useNightPresence({
+    data,
+    activeTab,
+    blockedByModal,
+    refresh,
+    onNotify: showToast,
+  })
 
-  // Global Escape handler: cleanly closes overlays and restores overview
+  const { visibleEvents, dismissEvent, handleEventAction } = useEventAlerts({
+    data,
+    setActiveTab,
+    setEmbeddedApp,
+  })
+
+  // Global Escape shortcut cleanly dismisses active overlay
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       if (embeddedApp) setEmbeddedApp(null)
       else if (settingsOpen) setSettingsOpen(false)
+      else if (activeTab === 'immersive') exitImmersive()
       else if (activeTab !== 'overview') setActiveTab('overview')
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [embeddedApp, settingsOpen, activeTab])
+  }, [embeddedApp, settingsOpen, activeTab, exitImmersive])
 
   // Prefer live AMS 2 Pro trays when X2D is online; fallback to Spoolman inventory when powered off
   const amsList = useMemo(() => {
@@ -105,6 +107,10 @@ export default function App() {
       })
       return
     }
+    if (tab === 'immersive') {
+      enterImmersive()
+      return
+    }
     setActiveTab(tab)
   }
 
@@ -121,128 +127,175 @@ export default function App() {
   }
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-slate-950 font-sans text-white">
-      {/* Full-bleed Dual-Layer Crossfade Wallpaper Stage */}
-      <div
-        className="absolute inset-0 bg-cover bg-center scale-[1.01]"
-        style={{
-          backgroundImage: prevBgUrl
-            ? `url(${prevBgUrl})`
-            : 'radial-gradient(circle at 30% 20%, #1e3a5f 0%, #0b1324 55%, #050811 100%)',
-        }}
-      />
-      {activeBgUrl && (
+    <MotionConfig reducedMotion="user">
+      <div className="relative w-screen h-screen overflow-hidden bg-slate-950 font-sans text-white">
+        {/* Dual-Layer Crossfade Wallpaper Stage */}
         <div
-          key={activeBgUrl}
-          className={`absolute inset-0 bg-cover bg-center wallpaper-layer ${
-            bgFading ? 'animate-[fadeInBg_1.25s_cubic-bezier(0.22,1,0.36,1)_forwards]' : 'opacity-100 scale-[1.01]'
-          }`}
+          className="absolute inset-0 bg-cover bg-center scale-[1.01]"
           style={{
-            backgroundImage: `url(${activeBgUrl})`,
+            backgroundImage: prevBgUrl
+              ? `url(${prevBgUrl})`
+              : 'radial-gradient(circle at 30% 20%, #1e3a5f 0%, #0b1324 55%, #050811 100%)',
           }}
         />
-      )}
-      {/* Whisper-light edge scrim only for text readability, keeping wallpaper bright & glass ultra-clear */}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/14 via-transparent to-black/22 pointer-events-none" />
+        {activeBgUrl && (
+          <div
+            key={activeBgUrl}
+            className={`absolute inset-0 bg-cover bg-center wallpaper-layer ${
+              bgFading ? 'animate-[fadeInBg_1.25s_cubic-bezier(0.22,1,0.36,1)_forwards]' : 'opacity-100 scale-[1.01]'
+            }`}
+            style={{ backgroundImage: `url(${activeBgUrl})` }}
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/14 via-transparent to-black/22 pointer-events-none" />
 
-      {toast && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 vision-dock px-4 py-2 rounded-full text-xs text-white/95 flex items-center gap-2">
-          <Sparkles className="w-3.5 h-3.5 text-sky-300" />
-          {toast}
-        </div>
-      )}
-
-      {activeTab === 'wallpaper' ? (
-        <WallpaperCinemaView
-          timeStr={timeStr}
-          dateStr={dateStr}
-          data={data}
-          currentWallpaper={wallpapers.current}
-          onNextWallpaper={wallpapers.next}
-          onExit={() => setActiveTab('overview')}
+        <Toaster
+          position="top-center"
+          theme="dark"
+          visibleToasts={3}
+          toastOptions={{ className: 'vision-sonner-toast' }}
         />
-      ) : (
-        <div className="relative z-10 w-full h-full flex flex-col justify-between px-5 xl:px-7 pt-4 xl:pt-6 pb-3 xl:pb-4">
-          <div className="flex-1 flex justify-between gap-4 xl:gap-6 min-h-0">
-            {/* Left Scenic Hero + Bottom Smart Home & Media Row */}
-            <div className="flex-1 flex flex-col justify-between min-w-0 pr-1">
-              <HeroClock
-                timeStr={timeStr}
-                dateStr={dateStr}
-                data={data}
-                onOpenSettings={openSettings}
-              />
 
-              <div className="grid grid-cols-12 gap-3 xl:gap-4 items-end pb-0.5">
-                <SmartHomeCard
-                  connected={!!data?.ha?.connected}
-                  controls={data?.ha?.controls}
-                  busyId={busyId}
-                  onToggle={toggleControl}
-                />
-                <MediaDownloadsCard
+        <EventAlertBanner
+          events={visibleEvents}
+          camTick={camTick}
+          onAction={handleEventAction}
+          onDismiss={dismissEvent}
+        />
+
+        {activeTab === 'wallpaper' ? (
+          <WallpaperCinemaView
+            timeStr={timeStr}
+            dateStr={dateStr}
+            data={data}
+            currentWallpaper={wallpapers.current}
+            onNextWallpaper={wallpapers.next}
+            onExit={() => setActiveTab('overview')}
+          />
+        ) : (
+          <div className="relative z-10 w-full h-full flex flex-col justify-between px-5 xl:px-7 pt-4 xl:pt-6 pb-3 xl:pb-4">
+            <div className="flex-1 flex justify-between gap-4 xl:gap-6 min-h-0">
+              <div className="flex-1 flex flex-col justify-between min-w-0 pr-1">
+                <HeroClock
+                  timeStr={timeStr}
+                  dateStr={dateStr}
                   data={data}
-                  elapsedOffsetSec={elapsedOffsetSec}
-                  onOpenApp={setEmbeddedApp}
+                  onOpenSettings={openSettings}
                 />
+                <div className="grid grid-cols-12 gap-3 xl:gap-4 items-end pb-0.5">
+                  <SmartHomeCard
+                    connected={!!data?.ha?.connected}
+                    controls={data?.ha?.controls}
+                    busyId={busyId}
+                    onToggle={toggleControl}
+                  />
+                  <MediaDownloadsCard
+                    data={data}
+                    elapsedOffsetSec={elapsedOffsetSec}
+                    onOpenApp={setEmbeddedApp}
+                    onEnterImmersive={enterImmersive}
+                  />
+                </div>
+              </div>
+
+              <div className="w-[33%] max-w-[440px] min-w-[330px] flex flex-col justify-end gap-2.5 xl:gap-3.5 pb-0.5">
+                <PrinterX2DCard
+                  data={data}
+                  amsList={amsList}
+                  camTick={camTick}
+                  onExpand={() => setActiveTab('x2d')}
+                />
+                <InfrastructureCard data={data} />
+                <SynologyCard data={data} />
               </div>
             </div>
 
-            {/* Right Column: Compact X2D + PVE/Network + Synology SA6400 */}
-            <div className="w-[33%] max-w-[440px] min-w-[330px] flex flex-col justify-end gap-2.5 xl:gap-3.5 pb-0.5">
-              <PrinterX2DCard
-                data={data}
-                amsList={amsList}
-                camTick={camTick}
-                onExpand={() => setActiveTab('x2d')}
-              />
-              <InfrastructureCard data={data} />
-              <SynologyCard data={data} />
-            </div>
+            <DockBar
+              activeTab={activeTab}
+              aiUrl={data?.links?.ai}
+              mediaPlaying={mediaPlaying}
+              presenceActive={!!data?.host?.presence?.active}
+              nightModeActive={!!data?.night_mode?.active}
+              currentWallpaper={wallpapers.current}
+              onSelectTab={handleSelectTab}
+              onOpenApp={setEmbeddedApp}
+              onNextWallpaper={wallpapers.next}
+              onToggleNightMode={toggleNightMode}
+              onSleepScreen={handleSleepScreen}
+              onOpenSettings={openSettings}
+            />
           </div>
+        )}
 
-          <DockBar
-            activeTab={activeTab}
-            aiUrl={data?.links?.ai}
-            currentWallpaper={wallpapers.current}
-            onSelectTab={handleSelectTab}
-            onOpenApp={setEmbeddedApp}
-            onNextWallpaper={wallpapers.next}
-            onSleepScreen={handleSleepScreen}
-            onOpenSettings={openSettings}
-          />
-        </div>
-      )}
+        <AnimatePresence>
+          {activeTab === 'immersive' && mediaPlaying && (
+            <ImmersiveMediaView
+              key="immersive-media"
+              timeStr={timeStr}
+              data={data}
+              elapsedOffsetSec={elapsedOffsetSec}
+              onOpenApp={setEmbeddedApp}
+              onExit={exitImmersive}
+            />
+          )}
+        </AnimatePresence>
 
-      {activeTab === 'x2d' && (
-        <X2DModal
-          haConnected={!!data?.ha?.connected}
-          x2d={data?.ha?.x2d}
-          amsList={amsList}
-          camTick={camTick}
-          onToggleLight={toggleX2DLight}
-          onClose={() => setActiveTab('overview')}
+        <AnimatePresence>
+          {showNightClock && (
+            <NightClockView
+              key="night-clock"
+              timeStr={timeStr}
+              dateStr={dateStr}
+              data={data}
+              onExit={exitNightClock}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {activeTab === 'x2d' && (
+            <X2DModal
+              key="x2d-modal"
+              haConnected={!!data?.ha?.connected}
+              x2d={data?.ha?.x2d}
+              amsList={amsList}
+              camTick={camTick}
+              onToggleLight={toggleX2DLight}
+              onClose={() => setActiveTab('overview')}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {activeTab === 'spoolman' && (
+            <SpoolmanModal
+              key="spoolman-modal"
+              data={data}
+              onOpenFull={setEmbeddedApp}
+              onClose={() => setActiveTab('overview')}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {embeddedApp && (
+            <EmbeddedAppModal
+              key={embeddedApp.title}
+              target={embeddedApp}
+              onClose={() => setEmbeddedApp(null)}
+            />
+          )}
+        </AnimatePresence>
+
+        <SettingsModal
+          open={settingsOpen}
+          presence={data?.host?.presence}
+          onClose={() => setSettingsOpen(false)}
+          onSaved={refresh}
+          onRefreshWallpapers={wallpapers.refresh}
+          onNotify={showToast}
         />
-      )}
-
-      {activeTab === 'spoolman' && (
-        <SpoolmanModal
-          data={data}
-          onOpenFull={setEmbeddedApp}
-          onClose={() => setActiveTab('overview')}
-        />
-      )}
-
-      {embeddedApp && (
-        <EmbeddedAppModal target={embeddedApp} onClose={() => setEmbeddedApp(null)} />
-      )}
-
-      <SettingsModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        onSaved={refresh}
-        onRefreshWallpapers={wallpapers.refresh}
-      />
-    </div>
+      </div>
+    </MotionConfig>
   )
 }

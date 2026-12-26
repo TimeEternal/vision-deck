@@ -1,6 +1,7 @@
 import React from 'react'
 import { Lightbulb, Printer, Video, X } from 'lucide-react'
 import { AmsTray, X2DState } from '../../types'
+import { GlassModal } from '../common/GlassModal'
 
 interface X2DModalProps {
   haConnected: boolean
@@ -20,8 +21,7 @@ export const X2DModal: React.FC<X2DModalProps> = ({
   onClose,
 }) => {
   return (
-    <div className="fixed inset-0 z-30 bg-black/55 backdrop-blur-lg flex items-center justify-center p-8">
-      <div className="vision-glass w-full max-w-5xl rounded-[28px] p-6 space-y-5">
+    <GlassModal panelClassName="w-full max-w-5xl rounded-[28px] p-6 space-y-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Printer className="w-5 h-5 text-emerald-300" />
@@ -122,7 +122,6 @@ export const X2DModal: React.FC<X2DModalProps> = ({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </GlassModal>
   )
 }

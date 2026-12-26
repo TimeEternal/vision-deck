@@ -51,7 +51,7 @@ export const SynologyCard: React.FC<SynologyCardProps> = ({ data }) => {
       </div>
       <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mb-3">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-sky-400 to-amber-400"
+          className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-sky-400 to-amber-400 transition-all duration-700"
           style={{ width: `${Math.min(100, vol1Pct)}%` }}
         />
       </div>

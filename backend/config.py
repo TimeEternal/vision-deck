@@ -48,6 +48,24 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "wallpaper_source": os.environ.get("WALLPAPER_SOURCE", "both"),
     "wallpaper_interval_min": int(os.environ.get("WALLPAPER_INTERVAL_MIN", "10")),
     "auto_collapse_x2d_idle": os.environ.get("AUTO_COLLAPSE_X2D_IDLE", "false").lower() == "true",
+    # v3.0 Immersive Media, Whole-Home Alerts, TTS, Camera Presence & Night Mode
+    "auto_immersive_media": os.environ.get("AUTO_IMMERSIVE_MEDIA", "true").lower() == "true",
+    "event_alerts_enabled": os.environ.get("EVENT_ALERTS_ENABLED", "true").lower() == "true",
+    "tts_enabled": os.environ.get("TTS_ENABLED", "true").lower() == "true",
+    "tts_voice": os.environ.get("TTS_VOICE", "zh-CN-XiaoxiaoNeural"),
+    "tts_volume": int(os.environ.get("TTS_VOLUME", "80")),
+    "tts_quiet_hours": os.environ.get("TTS_QUIET_HOURS", "true").lower() == "true",
+    "camera_wake_enabled": os.environ.get("CAMERA_WAKE_ENABLED", "false").lower() == "true",
+    "camera_idle_sleep_min": int(os.environ.get("CAMERA_IDLE_SLEEP_MIN", "15")),
+    "camera_sensitivity": os.environ.get("CAMERA_SENSITIVITY", "medium"),
+    "night_mode_enabled": os.environ.get("NIGHT_MODE_ENABLED", "true").lower() == "true",
+    "night_start_hour": int(os.environ.get("NIGHT_START_HOUR", "23")),
+    "night_end_hour": int(os.environ.get("NIGHT_END_HOUR", "7")),
+    "night_follow_living_light": os.environ.get("NIGHT_FOLLOW_LIVING_LIGHT", "true").lower() == "true",
+    "night_brightness": int(os.environ.get("NIGHT_BRIGHTNESS", "15")),
+    "night_wake_brightness": int(os.environ.get("NIGHT_WAKE_BRIGHTNESS", "45")),
+    "night_wake_hold_min": int(os.environ.get("NIGHT_WAKE_HOLD_MIN", "2")),
+    "day_brightness": int(os.environ.get("DAY_BRIGHTNESS", "100")),
 }
 
 

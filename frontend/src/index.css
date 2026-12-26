@@ -159,3 +159,44 @@
 .eq-bar-2 { animation: eq-bounce 0.7s ease-in-out 0.15s infinite; transform-origin: bottom; }
 .eq-bar-3 { animation: eq-bounce 1.05s ease-in-out 0.3s infinite; transform-origin: bottom; }
 
+@keyframes spinVinyl {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.vinyl-spin {
+  animation: spinVinyl 22s linear infinite;
+}
+
+@keyframes islandIn {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.island-enter {
+  animation: islandIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.lyrics-mask {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+}
+
+/* VisionOS Frosted Glass Styling for Sonner Toast Stack */
+.vision-sonner-toast {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.08) 100%),
+    rgba(16, 22, 34, 0.52) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  color: rgba(255, 255, 255, 0.96) !important;
+  border-radius: 9999px !important;
+  padding: 10px 18px !important;
+  font-size: 12px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+

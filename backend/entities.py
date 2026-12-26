@@ -22,6 +22,12 @@ DEFAULT_HA_ENTITIES: Dict[str, str] = {
     "calories": "sensor.health_calories_today",
     "sleep_score": "sensor.health_sleep_score",
     "sleep_duration": "sensor.health_sleep_duration",
+    # Body Composition Scale (e.g. Huawei Scale 3)
+    "body_weight": "sensor.health_body_weight",
+    "body_fat": "sensor.health_body_fat_rate",
+    "body_bmi": "sensor.health_bmi",
+    "muscle_mass": "sensor.health_muscle_mass",
+    "body_score": "sensor.health_body_score",
     "living_light": "switch.living_room_light",
     "hall_light": "switch.hallway_light",
     "bedroom_light": "switch.bedroom_light",

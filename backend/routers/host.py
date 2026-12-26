@@ -1,56 +1,42 @@
-import asyncio
-import os
-from pathlib import Path
-from typing import List, Optional
-
 from fastapi import APIRouter, Request
 
-from services.collectors.base import safe_float
+from services.hardware import display_controller
+from services.night_mode import night_mode_controller
+from services.presence import presence_watcher
+from services.tts import tts_announcer
 
 router = APIRouter(prefix="/api/host", tags=["host"])
 
 
-def _read_first(paths: List[str]) -> Optional[str]:
-    for p in paths:
-        if os.path.exists(p):
-            try:
-                return Path(p).read_text(encoding="utf-8").strip()
-            except Exception:
-                pass
-    return None
-
-
 @router.get("/status")
 async def host_status():
-    bat_cap = _read_first(["/sys/class/power_supply/BAT0/capacity", "/sys/class/power_supply/BAT1/capacity"])
-    bat_stat = _read_first(["/sys/class/power_supply/BAT0/status", "/sys/class/power_supply/BAT1/status"])
-    brightness_pct = None
-    if os.path.isdir("/sys/class/backlight"):
-        entries = sorted(os.listdir("/sys/class/backlight"))
-        if entries:
-            bl_dir = os.path.join("/sys/class/backlight", entries[0])
-            cur = safe_float(_read_first([os.path.join(bl_dir, "brightness")]))
-            mx = safe_float(_read_first([os.path.join(bl_dir, "max_brightness")]))
-            if cur is not None and mx and mx > 0:
-                brightness_pct = round((cur / mx) * 100)
-    return {
-        "linux_host": os.name != "nt",
-        "battery_pct": int(bat_cap) if bat_cap and bat_cap.isdigit() else None,
-        "battery_status": bat_stat,
-        "brightness_pct": brightness_pct,
-    }
+    base = display_controller.read_battery_and_backlight()
+    base["presence"] = presence_watcher.status(night_awake=night_mode_controller.is_presence_awake())
+    base["tts"] = tts_announcer.status()
+    return base
+
+
+@router.get("/presence")
+async def get_presence_status():
+    return presence_watcher.status(night_awake=night_mode_controller.is_presence_awake())
+
+
+@router.post("/night-mode")
+async def set_night_mode_override(request: Request):
+    body = await request.json() if await request.body() else {}
+    mode = str(body.get("mode") or "auto")
+    ttl_min = int(body.get("ttl_min") or 0)
+    night_mode_controller.set_override(mode, ttl_min=ttl_min)
+    state = night_mode_controller.evaluate(None)
+    return {"ok": True, "night_mode": state}
 
 
 @router.post("/brightness")
 async def set_host_brightness(request: Request):
     body = await request.json()
     pct = max(5, min(100, int(body.get("percent", 80))))
-    proc = await asyncio.create_subprocess_exec(
-        "brightnessctl", "set", f"{pct}%",
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-    )
-    await proc.communicate()
-    return {"ok": proc.returncode == 0, "percent": pct}
+    ok = await display_controller.set_brightness(pct)
+    return {"ok": ok, "percent": pct}
 
 
 @router.post("/screen")
@@ -59,24 +45,10 @@ async def set_host_screen(request: Request):
     mode = body.get("mode")
     if mode not in ("on", "off", "day", "night"):
         mode = "on" if body.get("on", True) else "off"
-    script = "/opt/vision-dashboard/scripts/screen-control.sh"
-    if os.path.exists(script):
-        proc = await asyncio.create_subprocess_exec(
-            "bash", script, mode,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-        )
-        await proc.communicate()
-        return {"ok": proc.returncode == 0, "state": mode}
+    if mode in ("on", "day"):
+        presence_watcher.notify_manual_wake()
+    elif mode in ("off", "night"):
+        presence_watcher.notify_manual_sleep()
 
-    env = dict(os.environ, DISPLAY=":0", XAUTHORITY=os.path.expanduser("~/.Xauthority"))
-    shell_cmd = (
-        "xset +dpms && xset dpms force off"
-        if mode in ("off", "night")
-        else "xset dpms force on && xset -dpms && xset s reset"
-    )
-    proc = await asyncio.create_subprocess_exec(
-        "bash", "-c", shell_cmd, env=env,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-    )
-    await proc.communicate()
-    return {"ok": proc.returncode == 0, "state": mode}
+    ok = await display_controller.set_power(mode, prefer_script=True)
+    return {"ok": ok, "state": mode}

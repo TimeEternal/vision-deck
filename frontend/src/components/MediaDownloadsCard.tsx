@@ -1,5 +1,5 @@
 import React from 'react'
-import { ChevronRight, Disc3, Film, Music, Pause } from 'lucide-react'
+import { ChevronRight, Disc3, Film, Maximize2, Music, Pause } from 'lucide-react'
 import { DashboardData, EmbeddedAppTarget } from '../types'
 import { formatSec } from '../utils/format'
 
@@ -7,12 +7,14 @@ interface MediaDownloadsCardProps {
   data: DashboardData | null
   elapsedOffsetSec: number
   onOpenApp: (target: EmbeddedAppTarget) => void
+  onEnterImmersive: () => void
 }
 
 export const MediaDownloadsCard: React.FC<MediaDownloadsCardProps> = ({
   data,
   elapsedOffsetSec,
   onOpenApp,
+  onEnterImmersive,
 }) => {
   const embySession = data?.emby?.session || null
   const naviPlaying = !!data?.navidrome?.playing
@@ -53,6 +55,16 @@ export const MediaDownloadsCard: React.FC<MediaDownloadsCardProps> = ({
           <span>
             {embySession ? 'Emby 正在播放' : naviPlaying ? 'Navidrome 正在播放' : '影音与下载'}
           </span>
+          {(embySession || naviPlaying) && (
+            <button
+              type="button"
+              onClick={onEnterImmersive}
+              title="进入全屏沉浸播放"
+              className="px-2 py-0.5 rounded-full bg-white/12 hover:bg-white/22 text-[10px] text-white/90 inline-flex items-center gap-1 transition"
+            >
+              <Maximize2 className="w-2.5 h-2.5" /> 沉浸屏
+            </button>
+          )}
         </div>
         <div className="flex items-center gap-1.5 text-[10px] xl:text-[11px] font-mono text-white/65">
           <span className="text-emerald-300">

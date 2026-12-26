@@ -2,6 +2,7 @@ import React from 'react'
 import { Cloud, Heart, Home, Sparkles, Sun, Thermometer } from 'lucide-react'
 import { DashboardData } from '../types'
 import { WEATHER_CN } from '../utils/format'
+import { RollingClock } from './common/RollingClock'
 
 interface HeroClockProps {
   timeStr: string
@@ -24,9 +25,7 @@ export const HeroClock: React.FC<HeroClockProps> = ({
   return (
     <div className="pt-0.5 pl-1">
       <div className="flex items-baseline gap-3.5 text-shadow-hero">
-        <div className="text-[4.25rem] xl:text-[6rem] leading-none font-extralight tracking-tight">
-          {timeStr}
-        </div>
+        <RollingClock timeStr={timeStr} className="text-[4.25rem] xl:text-[6rem]" />
         <div className="space-y-1">
           <div className="text-base xl:text-xl font-light text-white/90 flex items-center gap-2">
             <span>{dateStr}</span>
@@ -74,6 +73,8 @@ export const HeroClock: React.FC<HeroClockProps> = ({
           <Heart className="w-3.5 h-3.5 text-rose-400" />
           华为健康 {health?.steps ? health.steps.toLocaleString() : '--'} 步
           {health?.heart_rate ? ` · ${health.heart_rate} bpm` : ''}
+          {health?.weight_kg != null ? ` · ${health.weight_kg.toFixed(1)}kg` : ''}
+          {health?.body_fat_pct != null ? ` (${health.body_fat_pct.toFixed(1)}%)` : ''}
         </span>
       </div>
     </div>

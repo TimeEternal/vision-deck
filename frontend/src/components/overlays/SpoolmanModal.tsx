@@ -1,6 +1,7 @@
 import React from 'react'
 import { Box, X } from 'lucide-react'
 import { DashboardData, EmbeddedAppTarget } from '../../types'
+import { GlassModal } from '../common/GlassModal'
 
 interface SpoolmanModalProps {
   data: DashboardData | null
@@ -10,8 +11,7 @@ interface SpoolmanModalProps {
 
 export const SpoolmanModal: React.FC<SpoolmanModalProps> = ({ data, onOpenFull, onClose }) => {
   return (
-    <div className="fixed inset-0 z-30 bg-black/55 backdrop-blur-lg flex items-center justify-center p-8">
-      <div className="vision-glass w-full max-w-5xl max-h-[82vh] rounded-[28px] p-6 flex flex-col">
+    <GlassModal panelClassName="w-full max-w-5xl max-h-[82vh] rounded-[28px] p-6 flex flex-col">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
             <Box className="w-5 h-5 text-amber-300" />
@@ -75,7 +75,6 @@ export const SpoolmanModal: React.FC<SpoolmanModalProps> = ({ data, onOpenFull, 
             )
           })}
         </div>
-      </div>
-    </div>
+    </GlassModal>
   )
 }
