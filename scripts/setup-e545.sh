@@ -79,10 +79,12 @@ for i in $(seq 1 30); do
   sleep 1
 done
 
-# 关闭 X11 自动屏保
+# 关闭 X11 自动屏保与 DPMS 熄屏
 xset s off || true
 xset -dpms || true
 xset s noblank || true
+xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/dpms-enabled -s false --create -t bool || true
+xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/presentation-mode -s true --create -t bool || true
 
 # 3秒不动自动隐藏鼠标指针
 unclutter -idle 3 -root &

@@ -17,41 +17,81 @@
   }
 }
 
-/* Apple VisionOS Frosted Glass Surface */
+/* Apple VisionOS Ultra-Clear Frosted Glass (matches design-preview.jpg) */
 .vision-glass {
+  position: relative;
+  background:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0.06) 52%,
+      rgba(255, 255, 255, 0.09) 100%
+    ),
+    rgba(22, 28, 38, 0.14);
+  backdrop-filter: blur(15px) saturate(125%) brightness(1.04);
+  -webkit-backdrop-filter: blur(15px) saturate(125%) brightness(1.04);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 18px 42px -10px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.32);
+}
+
+/* Delicate 45-deg Specular Rim Light */
+.vision-glass::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
   background: linear-gradient(
     135deg,
-    rgba(24, 30, 44, 0.56) 0%,
-    rgba(16, 21, 32, 0.44) 100%
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(255, 255, 255, 0.16) 35%,
+    rgba(255, 255, 255, 0.08) 68%,
+    rgba(255, 255, 255, 0.24) 100%
   );
-  backdrop-filter: blur(26px) saturate(165%);
-  -webkit-backdrop-filter: blur(26px) saturate(165%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow:
-    0 20px 50px rgba(0, 0, 0, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .vision-glass-subtle {
-  background: rgba(20, 26, 38, 0.42);
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  position: relative;
+  background:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.15) 0%,
+      rgba(255, 255, 255, 0.07) 100%
+    ),
+    rgba(22, 28, 38, 0.14);
+  backdrop-filter: blur(14px) saturate(125%) brightness(1.04);
+  -webkit-backdrop-filter: blur(14px) saturate(125%) brightness(1.04);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.24),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    0 8px 24px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.32);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
 .vision-pill {
-  background: rgba(255, 255, 255, 0.075);
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
   transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .vision-pill:hover {
-  background: rgba(255, 255, 255, 0.13);
-  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.30);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 6px 18px rgba(0, 0, 0, 0.16);
   transform: translateY(-1px);
 }
 
@@ -60,17 +100,31 @@
 }
 
 .vision-dock {
-  background: rgba(18, 23, 34, 0.62);
-  backdrop-filter: blur(30px) saturate(180%);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background:
+    linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.15) 0%,
+      rgba(255, 255, 255, 0.07) 100%
+    ),
+    rgba(20, 26, 36, 0.22);
+  backdrop-filter: blur(18px) saturate(135%) brightness(1.05);
+  -webkit-backdrop-filter: blur(18px) saturate(135%) brightness(1.05);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow:
-    0 14px 40px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    0 12px 32px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.36);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
 .text-shadow-hero {
-  text-shadow: 0 4px 28px rgba(0, 0, 0, 0.45);
+  text-shadow:
+    0 2px 12px rgba(0, 0, 0, 0.42),
+    0 8px 34px rgba(0, 0, 0, 0.36);
+}
+
+.wallpaper-layer {
+  transition: opacity 1.2s cubic-bezier(0.22, 1, 0.36, 1), transform 1.6s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
 }
 
 /* Custom thin scrollbar for modals */
@@ -84,6 +138,17 @@
 ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.18);
   border-radius: 9999px;
+}
+
+@keyframes fadeInBg {
+  from {
+    opacity: 0;
+    transform: scale(1.035);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.01);
+  }
 }
 
 @keyframes eq-bounce {

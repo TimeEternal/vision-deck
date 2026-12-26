@@ -34,7 +34,39 @@ export default function App() {
   const { data, busyId, camTick, elapsedOffsetSec, refresh, toggleControl, toggleX2DLight } =
     useDashboard(showToast, openSettings)
 
-  const wallpapers = useWallpapers(data?.prefs?.wallpaper_interval_min || 30, showToast)
+  const wallpapers = useWallpapers(data?.prefs?.wallpaper_interval_min || 10, showToast)
+
+  // True dual-layer crossfade wallpaper state (preloads incoming image before fading)
+  const [activeBgUrl, setActiveBgUrl] = useState<string | null>(null)
+  const [prevBgUrl, setPrevBgUrl] = useState<string | null>(null)
+  const [bgFading, setBgFading] = useState(false)
+
+  useEffect(() => {
+    const nextUrl = wallpapers.current?.url || null
+    if (!nextUrl || nextUrl === activeBgUrl) return
+    let cancelled = false
+    const img = new Image()
+    img.onload = () => {
+      if (cancelled) return
+      setPrevBgUrl(activeBgUrl)
+      setActiveBgUrl(nextUrl)
+      setBgFading(true)
+      const t = setTimeout(() => {
+        if (!cancelled) {
+          setBgFading(false)
+          setPrevBgUrl(null)
+        }
+      }, 1300)
+      return () => clearTimeout(t)
+    }
+    img.onerror = () => {
+      if (!cancelled) setActiveBgUrl(nextUrl)
+    }
+    img.src = nextUrl
+    return () => {
+      cancelled = true
+    }
+  }, [wallpapers.current?.url, activeBgUrl])
 
   // Global Escape handler: cleanly closes overlays and restores overview
   useEffect(() => {
@@ -90,17 +122,28 @@ export default function App() {
 
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-slate-950 font-sans text-white">
-      {/* Full-bleed Bing / Windows Spotlight Wallpaper Layer */}
+      {/* Full-bleed Dual-Layer Crossfade Wallpaper Stage */}
       <div
-        className="absolute inset-0 bg-cover bg-center transition-all duration-1000 scale-[1.01]"
+        className="absolute inset-0 bg-cover bg-center scale-[1.01]"
         style={{
-          backgroundImage: wallpapers.current
-            ? `url(${wallpapers.current.url})`
+          backgroundImage: prevBgUrl
+            ? `url(${prevBgUrl})`
             : 'radial-gradient(circle at 30% 20%, #1e3a5f 0%, #0b1324 55%, #050811 100%)',
         }}
       />
-      <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/10 to-black/60 pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-r from-black/35 via-transparent to-black/40 pointer-events-none" />
+      {activeBgUrl && (
+        <div
+          key={activeBgUrl}
+          className={`absolute inset-0 bg-cover bg-center wallpaper-layer ${
+            bgFading ? 'animate-[fadeInBg_1.25s_cubic-bezier(0.22,1,0.36,1)_forwards]' : 'opacity-100 scale-[1.01]'
+          }`}
+          style={{
+            backgroundImage: `url(${activeBgUrl})`,
+          }}
+        />
+      )}
+      {/* Whisper-light edge scrim only for text readability, keeping wallpaper bright & glass ultra-clear */}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/14 via-transparent to-black/22 pointer-events-none" />
 
       {toast && (
         <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 vision-dock px-4 py-2 rounded-full text-xs text-white/95 flex items-center gap-2">

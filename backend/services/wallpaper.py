@@ -135,8 +135,23 @@ class WallpaperService:
                 cached = json.loads(self._manifest.read_text(encoding="utf-8"))
                 if isinstance(cached, list) and cached:
                     self._items = cached
+                    if self._last_fetch == 0.0:
+                        self._last_fetch = self._manifest.stat().st_mtime
             except Exception:
                 pass
+
+    def _prune_old_files(self, keep_ids: set[str], max_files: int = 40) -> None:
+        try:
+            jpgs = sorted(
+                (p for p in self._cache_dir.glob("wp_*.jpg") if p.name not in keep_ids),
+                key=lambda p: p.stat().st_mtime,
+                reverse=True,
+            )
+            allowed_extra = max(0, max_files - len(keep_ids))
+            for stale in jpgs[allowed_extra:]:
+                stale.unlink(missing_ok=True)
+        except Exception:
+            pass
 
     async def get_wallpapers(self, force: bool = False) -> List[Dict[str, Any]]:
         self._load_manifest()
@@ -175,6 +190,7 @@ class WallpaperService:
                 self._manifest.write_text(json.dumps(deduped, ensure_ascii=False, indent=2), encoding="utf-8")
             except Exception:
                 pass
+            self._prune_old_files(seen)
         return self._items
 
 

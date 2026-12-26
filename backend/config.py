@@ -46,7 +46,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "pve_node": os.environ.get("PVE_NODE", "pve"),
     "ai_url": os.environ.get("AI_URL", ""),
     "wallpaper_source": os.environ.get("WALLPAPER_SOURCE", "both"),
-    "wallpaper_interval_min": int(os.environ.get("WALLPAPER_INTERVAL_MIN", "30")),
+    "wallpaper_interval_min": int(os.environ.get("WALLPAPER_INTERVAL_MIN", "10")),
     "auto_collapse_x2d_idle": os.environ.get("AUTO_COLLAPSE_X2D_IDLE", "false").lower() == "true",
 }
 

@@ -19,7 +19,7 @@
 ## 实机效果与视觉预览
 
 ### ThinkPad E545（1366×768 · Debian 13 GPU Kiosk）实机截屏
-> 实时接入 Home Assistant、拓竹 X2D + 双 AMS 2 Pro、PVE-8505、群晖 SA6400（6 盘实时温度）、Uptime Kuma、qBittorrent、Emby、Navidrome 与 Bing 圣诞每日壁纸：
+> 实时接入 Home Assistant、拓竹 X2D + 双 AMS 2 Pro、PVE-8505、群晖 SA6400（6 盘实时温度）、Uptime Kuma、qBittorrent、Emby、Navidrome 与 Bing 每日壁纸（高透光 VisionOS 液态毛玻璃）：
 
 ![ThinkPad E545 实机截屏](docs/images/live-e545.png)
 
@@ -33,13 +33,14 @@
 
 | 模块 | 功能亮点 |
 | :--- | :--- |
-| **动态壁纸引擎** | 自动抓取 **Bing 每日壁纸** 与 **Windows 聚焦（Spotlight）** 高清风景图并本地磁盘缓存；重启秒出不黑屏、后台无阻塞更新，支持「纯净壁纸时钟」客厅模式 |
+| **动态壁纸引擎** | 自动抓取 **Bing 每日壁纸** 与 **Windows 聚焦（Spotlight）** 高清风景图并本地磁盘缓存（自动清理多余旧图）；**24/7 Kiosk 常开每 2 小时自动同步当日新图**，采用**双层预加载 1.2s 交叉淡入淡出**无闪烁切换（默认 10 分钟轮播），支持「纯净壁纸时钟」客厅模式 |
+| **高透光液态毛玻璃** | 仿 Apple VisionOS / macOS 空间玻璃质感：低遮罩高透光底色 + `blur(15px)` 自然散射 + **45° 方向性镜面高光描边（Specular Rim Light）**，壁纸光影柔和穿透卡片且文字清晰锐利 |
 | **全屋智能中控** | 直连 Home Assistant 状态与服务 API，支持一键控制灯光、空调、除湿机、电暖器、音箱，顶部悬浮双房间温湿度与个人健康步数/心率 |
 | **3D 打印工作台** | 紧凑型 **拓竹 Bambu Lab（X2D / X1 / P1 / H2D）** 卡片：实时仓内摄像头画面、双喷嘴/仓温监控、双 AMS 8 槽彩色耗材圆点、支持空闲自动折叠及点击放大；内置 **Spoolman 耗材余量墙** |
 | **Homelab 战情监控** | 直连 **Proxmox VE API**（宿主机 CPU/内存）、**Netdata**（实时双向流量曲线）、**Uptime Kuma**（原生 `/metrics` 精准统计与异常告警）、**群晖 DSM**（卷容量与全盘实时温度） |
 | **智能影音卡片** | **该空的时候空**：空闲态极简留白；一旦 **Emby** 或 **Navidrome** 开始播放，自动展开高清海报/专辑封面、剧集季集/无损音质徽章、实时进度条（本地秒级平滑插值）与音频律动条；集成 **qBittorrent** 做种与速率 |
 | **防卡死页内浮窗** | 针对 Chromium `--kiosk` 模式优化：点击 Navidrome / Emby / Spoolman / RomM 全部在**页内 VisionOS 毛玻璃浮窗**打开，支持右上角一键关闭与全局 **`Esc`** 返回总览 |
-| **老本护机 & 夜间熄屏** | 一键脚本自动配置 ThinkPad **`tlp` 电池 60%–75% 充电阈值**防鼓包、卸载 `light-locker` 防误锁屏、配置 `systemd` 定时 **00:00 硬件 DPMS 熄屏 / 08:00 亮屏**（半夜动鼠标/按键即醒，5 分钟无操作自动再熄） |
+| **老本护机 & 常亮控制** | 一键脚本自动配置 ThinkPad **`tlp` 电池 60%–75% 充电阈值**防鼓包、关闭 `xfce4-power-manager` 自动 DPMS 熄屏保持大屏常亮，同时保留底部 Dock 月亮按钮与硬件 API 按需手动/联动熄屏 |
 
 ---
 
