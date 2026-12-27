@@ -1,8 +1,58 @@
 export type DockTab = 'overview' | 'immersive' | 'x2d' | 'spoolman' | 'romm' | 'wallpaper'
 
+export type EmbeddedAppId = 'emby' | 'navidrome' | 'spoolman' | 'romm'
+
 export interface EmbeddedAppTarget {
   title: string
   url: string
+}
+
+export interface AppSettings {
+  ha_url?: string
+  ha_token?: string
+  ha_configured?: boolean
+  netdata_url?: string
+  qbit_url?: string
+  qbit_user?: string
+  qbit_pass?: string
+  spoolman_url?: string
+  navidrome_url?: string
+  navidrome_user?: string
+  navidrome_pass?: string
+  emby_url?: string
+  emby_api_key?: string
+  romm_url?: string
+  kuma_url?: string
+  kuma_user?: string
+  kuma_pass?: string
+  kuma_slug?: string
+  kuma_db_path?: string
+  pve_url?: string
+  pve_token_id?: string
+  pve_token_secret?: string
+  pve_node?: string
+  pve_configured?: boolean
+  ai_url?: string
+  wallpaper_source?: string
+  wallpaper_interval_min?: number
+  auto_collapse_x2d_idle?: boolean
+  auto_immersive_media?: boolean
+  event_alerts_enabled?: boolean
+  tts_enabled?: boolean
+  tts_voice?: string
+  tts_volume?: number
+  tts_quiet_hours?: boolean
+  camera_wake_enabled?: boolean
+  camera_idle_sleep_min?: number
+  camera_sensitivity?: string
+  night_mode_enabled?: boolean
+  night_start_hour?: number
+  night_end_hour?: number
+  night_follow_living_light?: boolean
+  night_brightness?: number
+  night_wake_brightness?: number
+  night_wake_hold_min?: number
+  day_brightness?: number
 }
 
 export interface WallpaperItem {
@@ -102,9 +152,11 @@ export interface VisionEvent {
 
 export interface NightModeState {
   active: boolean
-  reason: 'schedule' | 'living_light' | 'manual' | 'manual_off' | 'off' | string
+  reason: 'schedule' | 'living_light' | 'presence_awake' | 'manual' | 'manual_off' | 'off' | string
   override: 'auto' | 'on' | 'off' | string
   enabled: boolean
+  in_night_window?: boolean
+  presence_awake?: boolean
   target_brightness: number
   start_hour: number
   end_hour: number
@@ -115,8 +167,10 @@ export interface PresenceStatus {
   enabled: boolean
   active: boolean
   motion_score: number
+  ambient_luma?: number
   idle_sec: number
   slept_by_presence: boolean
+  night_awake?: boolean
   last_error?: string | null
 }
 

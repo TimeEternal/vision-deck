@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 export interface LyricLine {
   start_ms: number | null
@@ -10,6 +10,8 @@ export interface LyricsPayload {
   lines: LyricLine[]
 }
 
+const EMPTY_LYRICS: LyricsPayload = { synced: false, lines: [] }
+
 /**
  * Fetches OpenSubsonic structured lyrics for a Navidrome track and tracks
  * smooth local playback seconds to compute the currently active LRC line.
@@ -20,33 +22,43 @@ export function useNavidromeLyrics(
   minutesAgo: number,
   durationSec: number,
 ) {
-  const [lyrics, setLyrics] = useState<LyricsPayload>({ synced: false, lines: [] })
+  const [lyrics, setLyrics] = useState<LyricsPayload>(EMPTY_LYRICS)
   const [loading, setLoading] = useState(false)
   const [elapsedSec, setElapsedSec] = useState(0)
+  const minutesAgoRef = useRef(minutesAgo)
+  minutesAgoRef.current = minutesAgo
 
   useEffect(() => {
     if (!enabled || !songId) {
-      setLyrics({ synced: false, lines: [] })
+      setLyrics(EMPTY_LYRICS)
+      setLoading(false)
       return
     }
-    let cancelled = false
+    const controller = new AbortController()
     setLoading(true)
-    setElapsedSec(Math.max(0, minutesAgo * 60))
+    setElapsedSec(Math.max(0, minutesAgoRef.current * 60))
 
-    fetch(`/api/media/navidrome-lyrics/${encodeURIComponent(songId)}`)
-      .then((r) => (r.ok ? r.json() : { synced: false, lines: [] }))
-      .then((d: LyricsPayload) => {
-        if (!cancelled) setLyrics(d)
+    fetch(`/api/media/navidrome-lyrics/${encodeURIComponent(songId)}`, {
+      signal: controller.signal,
+    })
+      .then((r) => (r.ok ? r.json() : EMPTY_LYRICS))
+      .then((d: Partial<LyricsPayload>) => {
+        if (!controller.signal.aborted) {
+          setLyrics({
+            synced: Boolean(d?.synced),
+            lines: Array.isArray(d?.lines) ? d.lines : [],
+          })
+        }
       })
       .catch(() => {
-        if (!cancelled) setLyrics({ synced: false, lines: [] })
+        if (!controller.signal.aborted) setLyrics(EMPTY_LYRICS)
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!controller.signal.aborted) setLoading(false)
       })
 
     return () => {
-      cancelled = true
+      controller.abort()
     }
   }, [enabled, songId])
 

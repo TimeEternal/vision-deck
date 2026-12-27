@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, MotionConfig } from 'framer-motion'
 import { Sparkles } from 'lucide-react'
 import { Toaster, toast } from 'sonner'
 import { DockTab, EmbeddedAppTarget } from './types'
+import { buildEmbeddedAppTarget } from './utils/format'
 import { useClock } from './hooks/useClock'
 import { useWallpapers } from './hooks/useWallpapers'
 import { useDashboard } from './hooks/useDashboard'
@@ -101,10 +102,7 @@ export default function App() {
 
   const handleSelectTab = (tab: DockTab) => {
     if (tab === 'romm') {
-      setEmbeddedApp({
-        title: 'RomM 复古游戏库',
-        url: data?.links?.romm || 'http://192.168.1.100:8012',
-      })
+      setEmbeddedApp(buildEmbeddedAppTarget('romm', data?.links))
       return
     }
     if (tab === 'immersive') {

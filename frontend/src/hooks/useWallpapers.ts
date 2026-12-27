@@ -7,14 +7,21 @@ export function useWallpapers(intervalMin: number, onNotify?: (msg: string) => v
   const [items, setItems] = useState<WallpaperItem[]>([])
   const [index, setIndex] = useState(0)
   const firstIdRef = useRef<string | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
 
   const load = useCallback(
     async (force = false) => {
+      abortRef.current?.abort()
+      const controller = new AbortController()
+      abortRef.current = controller
       try {
         const res = await fetch(force ? '/api/wallpapers/refresh' : '/api/wallpapers', {
           method: force ? 'POST' : 'GET',
+          signal: controller.signal,
         })
+        if (!res.ok) return
         const json = await res.json()
+        if (controller.signal.aborted) return
         if (Array.isArray(json.items) && json.items.length > 0) {
           const incoming: WallpaperItem[] = json.items
           const newTopId = incoming[0]?.id || null
@@ -32,7 +39,7 @@ export function useWallpapers(intervalMin: number, onNotify?: (msg: string) => v
           }
         }
       } catch {
-        // Keep current cached wallpaper on transient error
+        // Keep current cached wallpaper on transient error or abort
       }
     },
     [onNotify],
@@ -40,9 +47,12 @@ export function useWallpapers(intervalMin: number, onNotify?: (msg: string) => v
 
   // Initial load + periodic background sync so 24/7 Kiosk always gets fresh daily wallpapers
   useEffect(() => {
-    load(false)
-    const syncTimer = setInterval(() => load(false), SYNC_LIST_MS)
-    return () => clearInterval(syncTimer)
+    void load(false)
+    const syncTimer = setInterval(() => void load(false), SYNC_LIST_MS)
+    return () => {
+      clearInterval(syncTimer)
+      abortRef.current?.abort()
+    }
   }, [load])
 
   // Auto-rotate wallpaper at user-configured interval
@@ -71,14 +81,18 @@ export function useWallpapers(intervalMin: number, onNotify?: (msg: string) => v
         onNotify?.(`${target.source} · ${target.title || target.location}`)
       }
     } else {
-      load(true)
+      void load(true)
     }
   }, [items, index, load, onNotify])
+
+  const refresh = useCallback(() => {
+    void load(true)
+  }, [load])
 
   return {
     current: items[index] || null,
     count: items.length,
     next,
-    refresh: () => load(true),
+    refresh,
   }
 }

@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+
+const CROSSFADE_DURATION_MS = 1300
 
 /**
  * Preloads incoming wallpaper image offscreen before crossfading to prevent flashes.
@@ -8,34 +10,52 @@ export function useCrossfadeWallpaper(nextUrl: string | null) {
   const [prevBgUrl, setPrevBgUrl] = useState<string | null>(null)
   const [bgFading, setBgFading] = useState(false)
 
+  const activeBgRef = useRef<string | null>(null)
+  const fadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
   useEffect(() => {
-    if (!nextUrl || nextUrl === activeBgUrl) return
+    return () => {
+      if (fadeTimerRef.current) {
+        clearTimeout(fadeTimerRef.current)
+        fadeTimerRef.current = null
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!nextUrl || nextUrl === activeBgRef.current) return
     let cancelled = false
-    let fadeTimer: ReturnType<typeof setTimeout> | null = null
 
     const img = new Image()
     img.onload = () => {
       if (cancelled) return
-      setPrevBgUrl(activeBgUrl)
+      if (fadeTimerRef.current) {
+        clearTimeout(fadeTimerRef.current)
+      }
+      const previous = activeBgRef.current
+      activeBgRef.current = nextUrl
+      setPrevBgUrl(previous)
       setActiveBgUrl(nextUrl)
       setBgFading(true)
-      fadeTimer = setTimeout(() => {
-        if (!cancelled) {
-          setBgFading(false)
-          setPrevBgUrl(null)
-        }
-      }, 1300)
+      fadeTimerRef.current = setTimeout(() => {
+        fadeTimerRef.current = null
+        setBgFading(false)
+        setPrevBgUrl(null)
+      }, CROSSFADE_DURATION_MS)
     }
     img.onerror = () => {
-      if (!cancelled) setActiveBgUrl(nextUrl)
+      if (cancelled) return
+      activeBgRef.current = nextUrl
+      setActiveBgUrl(nextUrl)
     }
     img.src = nextUrl
 
     return () => {
       cancelled = true
-      if (fadeTimer) clearTimeout(fadeTimer)
+      img.onload = null
+      img.onerror = null
     }
-  }, [nextUrl, activeBgUrl])
+  }, [nextUrl])
 
   return { activeBgUrl, prevBgUrl, bgFading }
 }
