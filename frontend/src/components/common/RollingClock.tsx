@@ -16,7 +16,7 @@ export const RollingClock: React.FC<RollingClockProps> = ({
   className = '',
   colonClassName = 'opacity-80 mx-0.5',
 }) => {
-  const [hh, mm] = timeStr.split(':').map((x) => Number(x) || 0)
+  const [hh = 0, mm = 0] = timeStr.split(':').map((x) => Number(x) || 0)
 
   return (
     <NumberFlowGroup>

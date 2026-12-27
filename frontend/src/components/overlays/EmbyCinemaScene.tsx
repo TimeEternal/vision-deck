@@ -2,7 +2,7 @@ import React from 'react'
 import { motion } from 'framer-motion'
 import { ArrowLeft, ExternalLink, Film, Pause, Star, Thermometer } from 'lucide-react'
 import { DashboardData, EmbySession, EmbeddedAppTarget } from '../../types'
-import { formatSec } from '../../utils/format'
+import { buildEmbeddedAppTarget, computeEmbyPlayback, formatSec } from '../../utils/format'
 
 interface EmbyCinemaSceneProps {
   timeStr: string
@@ -22,14 +22,10 @@ export const EmbyCinemaScene: React.FC<EmbyCinemaSceneProps> = ({
   onExit,
 }) => {
   const env = data?.ha?.environment
-  const pos = session.paused
-    ? session.position_sec
-    : Math.min(session.duration_sec || Infinity, session.position_sec + elapsedOffsetSec)
-  const pct =
-    session.duration_sec > 0
-      ? Math.min(100, (pos / session.duration_sec) * 100)
-      : session.progress_pct || 0
-  const remainingSec = Math.max(0, (session.duration_sec || 0) - pos)
+  const { positionSec: pos, progressPct: pct, remainingSec } = computeEmbyPlayback(
+    session,
+    elapsedOffsetSec,
+  )
 
   return (
     <motion.div
@@ -165,12 +161,7 @@ export const EmbyCinemaScene: React.FC<EmbyCinemaSceneProps> = ({
           <div className="flex items-center gap-3 pt-1">
             <button
               type="button"
-              onClick={() =>
-                onOpenApp({
-                  title: 'Emby 影音库',
-                  url: data?.links?.emby || 'http://192.168.1.100:7003',
-                })
-              }
+              onClick={() => onOpenApp(buildEmbeddedAppTarget('emby', data?.links))}
               className="vision-pill rounded-full px-4 py-2 text-xs text-white/90 inline-flex items-center gap-1.5"
             >
               <ExternalLink className="w-3.5 h-3.5 text-emerald-300" /> 打开 Emby 面板

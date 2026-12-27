@@ -62,6 +62,7 @@ export const SmartHomeCard: React.FC<SmartHomeCardProps> = ({
       <div className="grid grid-cols-3 gap-2">
         {list.map((ctrl) => (
           <motion.button
+            type="button"
             key={ctrl.id}
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.95 }}
