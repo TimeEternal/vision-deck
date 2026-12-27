@@ -4,9 +4,8 @@ Centralizes all OS-specific hardware subprocesses and ioctl calls behind clean
 adapter interfaces so business services remain decoupled and testable.
 """
 
-import asyncio
 import ctypes
-import fcntl
+import logging
 import mmap
 import os
 import select
@@ -14,6 +13,15 @@ import shutil
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import List, Optional
+
+from services.utils import clamp_int, run_subprocess
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows hosts do not provide fcntl
+    fcntl = None  # type: ignore[assignment]
+
+logger = logging.getLogger("visiondeck.hardware")
 
 VIDEO_DEVICE = "/dev/video0"
 
@@ -128,6 +136,9 @@ class V4l2YuyvSampler(LumaFrameSampler):
         self._buf_len: int = 0
 
     def open(self) -> None:
+        if fcntl is None or os.name == "nt":
+            raise RuntimeError("V4L2 camera capture is only supported on Linux hosts")
+
         fd = os.open(self.device, os.O_RDWR | os.O_NONBLOCK)
         try:
             fmt = _V4l2Format()
@@ -151,6 +162,8 @@ class V4l2YuyvSampler(LumaFrameSampler):
             buf.memory = V4L2_MEMORY_MMAP
             buf.index = 0
             fcntl.ioctl(fd, VIDIOC_QUERYBUF, buf)
+            if buf.length <= 0:
+                raise RuntimeError("V4L2 driver returned an empty capture buffer")
 
             self._buf_len = buf.length
             self._mm = mmap.mmap(
@@ -169,12 +182,12 @@ class V4l2YuyvSampler(LumaFrameSampler):
             self.close()
             try:
                 os.close(fd)
-            except Exception:
+            except OSError:
                 pass
             raise
 
     def grab_luma_grid(self) -> Optional[bytes]:
-        if self._fd is None or self._mm is None:
+        if fcntl is None or self._fd is None or self._mm is None:
             return None
         rlist, _, _ = select.select([self._fd], [], [], 1.5)
         if not rlist:
@@ -194,23 +207,23 @@ class V4l2YuyvSampler(LumaFrameSampler):
         return grid
 
     def close(self) -> None:
-        if self._fd is not None:
+        if self._fd is not None and fcntl is not None:
             try:
                 buf_type = ctypes.c_int(V4L2_BUF_TYPE_VIDEO_CAPTURE)
                 fcntl.ioctl(self._fd, VIDIOC_STREAMOFF, buf_type)
-            except Exception:
-                pass
+            except OSError as exc:
+                logger.debug("V4L2 STREAMOFF failed during close: %s", exc)
         if self._mm is not None:
             try:
                 self._mm.close()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("V4L2 mmap close failed: %s", exc)
             self._mm = None
         if self._fd is not None:
             try:
                 os.close(self._fd)
-            except Exception:
-                pass
+            except OSError as exc:
+                logger.debug("V4L2 fd close failed: %s", exc)
             self._fd = None
 
 
@@ -258,34 +271,29 @@ class DisplayController:
         }
 
     async def set_brightness(self, percent: int) -> bool:
-        pct = max(5, min(100, int(percent)))
+        pct = clamp_int(percent, 5, 100, 80)
         if os.name == "nt" or not shutil.which("brightnessctl"):
             return False
         try:
-            proc = await asyncio.create_subprocess_exec(
-                "brightnessctl", "set", f"{pct}%",
-                stdout=asyncio.subprocess.DEVNULL,
-                stderr=asyncio.subprocess.DEVNULL,
-            )
-            await proc.wait()
-            return proc.returncode == 0
-        except Exception:
+            rc, _, _ = await run_subprocess(["brightnessctl", "set", f"{pct}%"], timeout=5.0)
+            return rc == 0
+        except OSError as exc:
+            logger.warning("Failed to set brightness to %d%%: %s", pct, exc)
             return False
 
     async def is_dpms_off(self) -> bool:
         if os.name == "nt":
             return False
         try:
-            proc = await asyncio.create_subprocess_exec(
-                "xset", "q",
-                env=self._x11_env(),
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.DEVNULL,
+            rc, out, _ = await run_subprocess(
+                ["xset", "q"], env=self._x11_env(), timeout=2.0, capture_stdout=True
             )
-            out, _ = await asyncio.wait_for(proc.communicate(), timeout=2.0)
+            if rc != 0:
+                return False
             txt = out.decode("utf-8", errors="ignore")
             return any(k in txt for k in ("Monitor is Off", "Monitor is in Standby", "Monitor is in Suspend"))
-        except Exception:
+        except OSError as exc:
+            logger.debug("xset q failed: %s", exc)
             return False
 
     async def set_power(self, mode: str, *, prefer_script: bool = False) -> bool:
@@ -294,26 +302,17 @@ class DisplayController:
         script = "/opt/vision-dashboard/scripts/screen-control.sh"
         try:
             if prefer_script and os.path.exists(script):
-                proc = await asyncio.create_subprocess_exec(
-                    "bash", script, mode,
-                    stdout=asyncio.subprocess.DEVNULL,
-                    stderr=asyncio.subprocess.DEVNULL,
-                )
+                rc, _, _ = await run_subprocess(["bash", script, mode], timeout=8.0)
             else:
                 cmd = (
                     "xset +dpms && xset dpms force off"
                     if mode in ("off", "night")
                     else "xset +dpms && xset dpms force on && xset -dpms && xset s reset"
                 )
-                proc = await asyncio.create_subprocess_exec(
-                    "bash", "-c", cmd,
-                    env=self._x11_env(),
-                    stdout=asyncio.subprocess.DEVNULL,
-                    stderr=asyncio.subprocess.DEVNULL,
-                )
-            await proc.wait()
-            return proc.returncode == 0
-        except Exception:
+                rc, _, _ = await run_subprocess(["bash", "-c", cmd], env=self._x11_env(), timeout=5.0)
+            return rc == 0
+        except OSError as exc:
+            logger.warning("Failed to set display power mode=%s: %s", mode, exc)
             return False
 
 
