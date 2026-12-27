@@ -3,12 +3,18 @@ name: VisionDeck CI
 on:
   push:
     branches: [main]
+    tags:
+      - 'v*'
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   frontend-check:
-    name: Frontend TypeCheck & Build
+    name: Frontend TypeCheck
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -22,10 +28,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npx tsc --noEmit
-      - run: npm run build
 
   backend-check:
-    name: Backend Syntax & Import Check
+    name: Backend Syntax, Tests & Config Check
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -39,3 +44,93 @@ jobs:
       - run: python -m compileall -q .
       - run: python -c "import app; print('FastAPI app loaded:', app.app.title)"
       - run: python -m unittest discover -s tests -v
+      - run: python -c "import tomllib; tomllib.load(open('../cliff.toml', 'rb')); print('cliff.toml OK')"
+
+  build-and-release:
+    name: Build & Publish Release
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: [frontend-check, backend-check]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (full history for git-cliff)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend dist bundle
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Package frontend dist archive
+        run: |
+          mkdir -p release-out
+          tar -czf release-out/VisionDeck-frontend-dist.tar.gz -C frontend dist
+          ls -lh release-out/
+
+      - name: Generate Changelog (Tagged Release)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: --latest --strip header
+        env:
+          OUTPUT: cliff-notes.md
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate Changelog (Rolling Latest)
+        if: "!startsWith(github.ref, 'refs/tags/v')"
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: --unreleased --strip header
+        env:
+          OUTPUT: cliff-notes.md
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Assemble Release Notes
+        run: |
+          {
+            echo "由 GitHub Actions 自动构建的 **VisionDeck（智能家居与 Homelab 空间看板）** 发布包："
+            echo ""
+            echo "- **前端静态构建产物**：\`VisionDeck-frontend-dist.tar.gz\`"
+            echo ""
+            echo "---"
+            echo ""
+            if [ -s cliff-notes.md ]; then
+              cat cliff-notes.md
+            else
+              echo "暂无新增变更记录。"
+            fi
+            echo ""
+            echo "---"
+            echo "触发提交：\`${{ github.sha }}\` · 分支/标签：\`${{ github.ref_name }}\`"
+          } > release-notes.md
+          cat release-notes.md
+
+      - name: Update Rolling "latest" Release (manual dispatch)
+        if: "!startsWith(github.ref, 'refs/tags/v')"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest Build (VisionDeck)
+          body_path: release-notes.md
+          files: release-out/*
+          overwrite_files: true
+          make_latest: true
+
+      - name: Publish Versioned GitHub Release (on v* tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release-notes.md
+          files: release-out/*
+          make_latest: true
