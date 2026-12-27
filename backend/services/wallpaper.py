@@ -1,14 +1,18 @@
 import asyncio
 import hashlib
 import json
+import logging
 import time
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
 from config import WALLPAPER_DIR, settings_repo
+from services.utils import atomic_write_bytes, atomic_write_json, spawn_background_task
+
+logger = logging.getLogger("visiondeck.wallpaper")
 
 
 class WallpaperProvider(ABC):
@@ -30,10 +34,10 @@ class WallpaperProvider(ABC):
         try:
             r = await client.get(url, timeout=15.0, follow_redirects=True)
             if r.status_code == 200 and len(r.content) > 15_000:
-                fpath.write_bytes(r.content)
+                atomic_write_bytes(fpath, r.content)
                 return fname
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Wallpaper download failed (%s): %s", url, exc)
         return None
 
 
@@ -41,18 +45,32 @@ class BingWallpaperProvider(WallpaperProvider):
     key = "bing"
 
     async def fetch(self, client: httpx.AsyncClient, cache_dir: Path) -> List[Dict[str, Any]]:
-        items: List[Dict[str, Any]] = []
         try:
             r = await client.get(
                 "https://cn.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=zh-CN",
                 timeout=10.0,
             )
             if r.status_code != 200:
-                return items
-            for img in r.json().get("images", []):
+                return []
+            images = r.json().get("images") or []
+            candidates: List[Tuple[Dict[str, Any], str]] = []
+            for img in images:
+                if not isinstance(img, dict):
+                    continue
                 urlbase = img.get("urlbase") or ""
-                url = f"https://cn.bing.com{urlbase}_1920x1080.jpg" if urlbase else f"https://cn.bing.com{img.get('url', '')}"
-                fname = await self._download(client, cache_dir, url)
+                url = (
+                    f"https://cn.bing.com{urlbase}_1920x1080.jpg"
+                    if urlbase
+                    else f"https://cn.bing.com{img.get('url', '')}"
+                )
+                candidates.append((img, url))
+
+            fnames = await asyncio.gather(
+                *(self._download(client, cache_dir, url) for _, url in candidates),
+                return_exceptions=False,
+            )
+            items: List[Dict[str, Any]] = []
+            for (img, _), fname in zip(candidates, fnames):
                 if not fname:
                     continue
                 copyright_text = img.get("copyright", "")
@@ -68,16 +86,16 @@ class BingWallpaperProvider(WallpaperProvider):
                         "url": f"/api/wallpapers/file/{fname}",
                     }
                 )
-        except Exception:
-            pass
-        return items
+            return items
+        except Exception as exc:
+            logger.debug("Bing wallpaper fetch failed: %s", exc)
+            return []
 
 
 class SpotlightWallpaperProvider(WallpaperProvider):
     key = "spotlight"
 
     async def fetch(self, client: httpx.AsyncClient, cache_dir: Path) -> List[Dict[str, Any]]:
-        items: List[Dict[str, Any]] = []
         try:
             r = await client.get(
                 "https://fd.api.iris.microsoft.com/v4/api/selection",
@@ -86,34 +104,43 @@ class SpotlightWallpaperProvider(WallpaperProvider):
                 timeout=10.0,
             )
             if r.status_code != 200:
-                return items
-            for raw in r.json().get("batchrsp", {}).get("items", []):
+                return []
+
+            ads: List[Tuple[Dict[str, Any], str]] = []
+            for raw in (r.json().get("batchrsp") or {}).get("items") or []:
                 try:
                     ad = json.loads(raw.get("item", "{}")).get("ad", {})
-                    url = ad.get("landscapeImage", {}).get("asset")
-                    if not url:
-                        continue
-                    fname = await self._download(client, cache_dir, url)
-                    if not fname:
-                        continue
-                    title = ad.get("title") or ad.get("iconHoverText") or "Windows 聚焦"
-                    loc = (ad.get("copyright") or title).split("(")[0].strip()
-                    items.append(
-                        {
-                            "id": fname,
-                            "source": "Windows 聚焦",
-                            "source_key": self.key,
-                            "title": title,
-                            "location": loc,
-                            "date": "",
-                            "url": f"/api/wallpapers/file/{fname}",
-                        }
-                    )
-                except Exception:
+                    url = (ad.get("landscapeImage") or {}).get("asset")
+                    if url:
+                        ads.append((ad, url))
+                except (TypeError, ValueError, AttributeError):
                     continue
-        except Exception:
-            pass
-        return items
+
+            fnames = await asyncio.gather(
+                *(self._download(client, cache_dir, url) for _, url in ads),
+                return_exceptions=False,
+            )
+            items: List[Dict[str, Any]] = []
+            for (ad, _), fname in zip(ads, fnames):
+                if not fname:
+                    continue
+                title = ad.get("title") or ad.get("iconHoverText") or "Windows 聚焦"
+                loc = (ad.get("copyright") or title).split("(")[0].strip()
+                items.append(
+                    {
+                        "id": fname,
+                        "source": "Windows 聚焦",
+                        "source_key": self.key,
+                        "title": title,
+                        "location": loc,
+                        "date": "",
+                        "url": f"/api/wallpapers/file/{fname}",
+                    }
+                )
+            return items
+        except Exception as exc:
+            logger.debug("Spotlight wallpaper fetch failed: %s", exc)
+            return []
 
 
 class WallpaperService:
@@ -124,6 +151,7 @@ class WallpaperService:
         self._manifest = cache_dir / "manifest.json"
         self._items: List[Dict[str, Any]] = []
         self._last_fetch: float = 0.0
+        self._refresh_lock = asyncio.Lock()
         self._providers: Dict[str, WallpaperProvider] = {
             "bing": BingWallpaperProvider(),
             "spotlight": SpotlightWallpaperProvider(),
@@ -137,8 +165,8 @@ class WallpaperService:
                     self._items = cached
                     if self._last_fetch == 0.0:
                         self._last_fetch = self._manifest.stat().st_mtime
-            except Exception:
-                pass
+            except (OSError, json.JSONDecodeError) as exc:
+                logger.warning("Failed to load wallpaper manifest: %s", exc)
 
     def _prune_old_files(self, keep_ids: set[str], max_files: int = 40) -> None:
         try:
@@ -150,8 +178,8 @@ class WallpaperService:
             allowed_extra = max(0, max_files - len(keep_ids))
             for stale in jpgs[allowed_extra:]:
                 stale.unlink(missing_ok=True)
-        except Exception:
-            pass
+        except OSError as exc:
+            logger.debug("Wallpaper cache prune failed: %s", exc)
 
     async def get_wallpapers(self, force: bool = False) -> List[Dict[str, Any]]:
         self._load_manifest()
@@ -159,39 +187,45 @@ class WallpaperService:
         if not force and self._items:
             if now - self._last_fetch >= 3600 * 3:
                 self._last_fetch = now
-                asyncio.create_task(self.refresh())
+                spawn_background_task(self.refresh(), name="wallpaper-periodic-refresh")
             return self._items
         return await self.refresh()
 
     async def refresh(self) -> List[Dict[str, Any]]:
-        source = settings_repo.load().get("wallpaper_source", "both")
-        selected = (
-            list(self._providers.values())
-            if source == "both"
-            else [self._providers[source]] if source in self._providers else list(self._providers.values())
-        )
-        new_items: List[Dict[str, Any]] = []
-        async with httpx.AsyncClient(headers={"User-Agent": "Mozilla/5.0"}) as client:
-            results = await asyncio.gather(*(p.fetch(client, self._cache_dir) for p in selected), return_exceptions=True)
-            for res in results:
-                if isinstance(res, list):
-                    new_items.extend(res)
+        async with self._refresh_lock:
+            source = settings_repo.load().get("wallpaper_source", "both")
+            selected = (
+                list(self._providers.values())
+                if source == "both"
+                else [self._providers[source]] if source in self._providers else list(self._providers.values())
+            )
+            new_items: List[Dict[str, Any]] = []
+            async with httpx.AsyncClient(headers={"User-Agent": "Mozilla/5.0"}) as client:
+                results = await asyncio.gather(
+                    *(p.fetch(client, self._cache_dir) for p in selected),
+                    return_exceptions=True,
+                )
+                for res in results:
+                    if isinstance(res, list):
+                        new_items.extend(res)
+                    elif isinstance(res, Exception):
+                        logger.warning("Wallpaper provider failed: %s", res)
 
-        if new_items:
-            seen = set()
-            deduped = []
-            for item in new_items:
-                if item["id"] not in seen:
-                    seen.add(item["id"])
-                    deduped.append(item)
-            self._items = deduped
-            self._last_fetch = time.time()
-            try:
-                self._manifest.write_text(json.dumps(deduped, ensure_ascii=False, indent=2), encoding="utf-8")
-            except Exception:
-                pass
-            self._prune_old_files(seen)
-        return self._items
+            if new_items:
+                seen: set[str] = set()
+                deduped = []
+                for item in new_items:
+                    if item["id"] not in seen:
+                        seen.add(item["id"])
+                        deduped.append(item)
+                self._items = deduped
+                self._last_fetch = time.time()
+                try:
+                    atomic_write_json(self._manifest, deduped)
+                except OSError as exc:
+                    logger.warning("Failed to persist wallpaper manifest: %s", exc)
+                self._prune_old_files(seen)
+            return self._items
 
 
 wallpaper_service = WallpaperService()

@@ -1,12 +1,18 @@
 import asyncio
+import contextlib
+import logging
 import os
 import re
 import sqlite3
-from typing import Any, Dict
+from typing import Any, Dict, List, Tuple
 
 import httpx
 
-from services.collectors.base import DataCollector
+from services.collectors.base import DataCollector, safe_float
+
+logger = logging.getLogger("visiondeck.collectors.infra")
+
+_MONITOR_NAME_RE = re.compile(r'monitor_name="([^"]+)"')
 
 
 class PveCollector(DataCollector):
@@ -26,19 +32,19 @@ class PveCollector(DataCollector):
                     headers={"Authorization": f"PVEAPIToken={tid}={tsec}"},
                 )
                 if r.status_code == 200:
-                    nodes = r.json().get("data", [])
-                    if nodes:
-                        node = next((n for n in nodes if n.get("node") == want_node), nodes[0])
+                    nodes = r.json().get("data") or []
+                    if isinstance(nodes, list) and nodes:
+                        node = next((n for n in nodes if isinstance(n, dict) and n.get("node") == want_node), nodes[0])
                         return {
                             "connected": True,
                             "node": node.get("node"),
-                            "cpu_pct": round(float(node.get("cpu", 0)) * 100, 1),
-                            "ram_used_gb": round(float(node.get("mem", 0)) / (1024**3), 1),
-                            "ram_total_gb": round(float(node.get("maxmem", 0)) / (1024**3), 1),
-                            "uptime": int(node.get("uptime", 0)),
+                            "cpu_pct": round((safe_float(node.get("cpu"), 0.0) or 0.0) * 100, 1),
+                            "ram_used_gb": round((safe_float(node.get("mem"), 0.0) or 0.0) / (1024**3), 1),
+                            "ram_total_gb": round((safe_float(node.get("maxmem"), 0.0) or 0.0) / (1024**3), 1),
+                            "uptime": int(safe_float(node.get("uptime"), 0.0) or 0),
                         }
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("PVE poll failed: %s", exc)
         return {"connected": False}
 
 
@@ -56,34 +62,49 @@ class NetdataCollector(DataCollector):
                 client.get(f"{url}/api/v1/data?chart=system.net&after=-60&points=24&format=json", timeout=3.0),
                 return_exceptions=True,
             )
+
+            any_ok = False
             cpu_pct = None
             if isinstance(cpu_r, httpx.Response) and cpu_r.status_code == 200:
-                rows = cpu_r.json().get("data", [])
-                if rows:
+                any_ok = True
+                rows = cpu_r.json().get("data") or []
+                if isinstance(rows, list) and rows and isinstance(rows[0], list) and len(rows[0]) > 1:
                     cpu_pct = round(sum(v for v in rows[0][1:] if isinstance(v, (int, float))), 1)
 
             ram_used_gb = ram_total_gb = None
             if isinstance(ram_r, httpx.Response) and ram_r.status_code == 200:
+                any_ok = True
                 j = ram_r.json()
-                rows = j.get("data", [])
-                if rows:
+                rows = j.get("data") or []
+                if isinstance(rows, list) and rows and isinstance(rows[0], list):
                     row = dict(zip(j.get("labels", []), rows[0]))
-                    used = row.get("used", 0) or 0
-                    total = used + (row.get("free", 0) or 0) + (row.get("cached", 0) or 0) + (row.get("buffers", 0) or 0)
+                    used = safe_float(row.get("used"), 0.0) or 0.0
+                    total = (
+                        used
+                        + (safe_float(row.get("free"), 0.0) or 0.0)
+                        + (safe_float(row.get("cached"), 0.0) or 0.0)
+                        + (safe_float(row.get("buffers"), 0.0) or 0.0)
+                    )
                     if total > 0:
                         ram_used_gb = round(used / 1024, 1)
                         ram_total_gb = round(total / 1024, 1)
 
-            net_history = []
+            net_history: List[Dict[str, float]] = []
             down_mb = up_mb = 0.0
             if isinstance(net_r, httpx.Response) and net_r.status_code == 200:
-                rows = list(reversed(net_r.json().get("data", [])))
+                any_ok = True
+                rows = list(reversed(net_r.json().get("data") or []))
                 for row in rows:
-                    rx_mb = abs(float(row[1] or 0)) / 8000.0
-                    tx_mb = abs(float(row[2] or 0)) / 8000.0 if len(row) > 2 else 0.0
+                    if not isinstance(row, list) or len(row) < 2:
+                        continue
+                    rx_mb = abs(safe_float(row[1], 0.0) or 0.0) / 8000.0
+                    tx_mb = abs(safe_float(row[2], 0.0) or 0.0) / 8000.0 if len(row) > 2 else 0.0
                     net_history.append({"rx": round(rx_mb, 2), "tx": round(tx_mb, 2)})
                 if net_history:
                     down_mb, up_mb = net_history[-1]["rx"], net_history[-1]["tx"]
+
+            if not any_ok:
+                return {"connected": False}
 
             return {
                 "connected": True,
@@ -94,12 +115,48 @@ class NetdataCollector(DataCollector):
                 "up_mb": round(up_mb, 2),
                 "net_history": net_history,
             }
-        except Exception:
+        except Exception as exc:
+            logger.debug("Netdata poll failed: %s", exc)
             return {"connected": False}
 
 
 class KumaCollector(DataCollector):
     name = "kuma"
+
+    @staticmethod
+    def _parse_prometheus_metrics(text: str) -> Dict[str, Any]:
+        total = up = 0
+        down: List[str] = []
+        for raw_line in text.splitlines():
+            line = raw_line.strip()
+            if not line.startswith("monitor_status{") or 'monitor_type="group"' in line:
+                continue
+            parts = line.rsplit(" ", 1)
+            if len(parts) != 2:
+                continue
+            val = parts[1]
+            total += 1
+            if val in ("1", "1.0"):
+                up += 1
+            elif val in ("0", "0.0"):
+                m = _MONITOR_NAME_RE.search(line)
+                if m:
+                    down.append(m.group(1))
+        return {"connected": True, "up": up, "total": total, "down": down[:5]}
+
+    @staticmethod
+    def _read_sqlite(db_path: str) -> Tuple[int, int, List[str]]:
+        with contextlib.closing(sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=1.5)) as conn:
+            rows = conn.execute(
+                """
+                SELECT m.name,
+                       (SELECT h.status FROM heartbeat h WHERE h.monitor_id = m.id ORDER BY h.id DESC LIMIT 1)
+                FROM monitor m WHERE m.active = 1 AND m.type != 'group'
+                """
+            ).fetchall()
+        up = sum(1 for _, st in rows if st == 1)
+        down = [name for name, st in rows if st == 0]
+        return up, len(rows), down[:5]
 
     async def collect(self, client: httpx.AsyncClient, settings: Dict[str, Any]) -> Dict[str, Any]:
         url = settings.get("kuma_url", "").rstrip("/")
@@ -111,40 +168,18 @@ class KumaCollector(DataCollector):
             try:
                 r = await client.get(f"{url}/metrics", auth=(k_user, k_pass), timeout=4.0)
                 if r.status_code == 200:
-                    total = up = 0
-                    down = []
-                    for line in r.text.splitlines():
-                        if not line.startswith("monitor_status{") or 'monitor_type="group"' in line:
-                            continue
-                        total += 1
-                        if line.strip().endswith(" 1"):
-                            up += 1
-                        elif line.strip().endswith(" 0"):
-                            m = re.search(r'monitor_name="([^"]+)"', line)
-                            if m:
-                                down.append(m.group(1))
-                    return {"connected": True, "up": up, "total": total, "down": down[:5]}
-            except Exception:
-                pass
+                    return self._parse_prometheus_metrics(r.text)
+            except Exception as exc:
+                logger.debug("Kuma /metrics poll failed: %s", exc)
 
-        # 2. Local read-only SQLite mount fallback
+        # 2. Local read-only SQLite mount fallback (offloaded from event loop)
         db_path = settings.get("kuma_db_path", "/kuma/kuma.db")
         if db_path and os.path.exists(db_path):
             try:
-                conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=1.5)
-                rows = conn.execute(
-                    """
-                    SELECT m.name,
-                           (SELECT h.status FROM heartbeat h WHERE h.monitor_id = m.id ORDER BY h.id DESC LIMIT 1)
-                    FROM monitor m WHERE m.active = 1 AND m.type != 'group'
-                    """
-                ).fetchall()
-                conn.close()
-                up = sum(1 for _, st in rows if st == 1)
-                down = [name for name, st in rows if st == 0]
-                return {"connected": True, "up": up, "total": len(rows), "down": down[:5]}
-            except Exception:
-                pass
+                up, total, down = await asyncio.to_thread(self._read_sqlite, db_path)
+                return {"connected": True, "up": up, "total": total, "down": down}
+            except Exception as exc:
+                logger.debug("Kuma SQLite fallback failed: %s", exc)
 
         # 3. Public status page fallback
         slug = settings.get("kuma_slug", "").strip()
@@ -152,11 +187,12 @@ class KumaCollector(DataCollector):
             try:
                 r = await client.get(f"{url}/api/status-page/heartbeat/{slug}", timeout=3.0)
                 if r.status_code == 200:
-                    hb = r.json().get("heartbeatList", {})
-                    up = sum(1 for beats in hb.values() if beats and beats[-1].get("status") == 1)
-                    return {"connected": True, "up": up, "total": len(hb), "down": []}
-            except Exception:
-                pass
+                    hb = r.json().get("heartbeatList") or {}
+                    if isinstance(hb, dict):
+                        up = sum(1 for beats in hb.values() if isinstance(beats, list) and beats and beats[-1].get("status") == 1)
+                        return {"connected": True, "up": up, "total": len(hb), "down": []}
+            except Exception as exc:
+                logger.debug("Kuma status-page fallback failed: %s", exc)
 
         return {"connected": False}
 
@@ -174,8 +210,9 @@ class DockerCollector(DataCollector):
                 r = await dclient.get("http://docker/containers/json?all=1")
                 if r.status_code == 200:
                     items = r.json()
-                    running = sum(1 for c in items if c.get("State") == "running")
-                    return {"connected": True, "running": running, "total": len(items)}
-        except Exception:
-            pass
+                    if isinstance(items, list):
+                        running = sum(1 for c in items if isinstance(c, dict) and c.get("State") == "running")
+                        return {"connected": True, "running": running, "total": len(items)}
+        except Exception as exc:
+            logger.debug("Docker socket poll failed: %s", exc)
         return {"connected": False}

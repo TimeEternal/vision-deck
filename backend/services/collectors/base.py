@@ -1,16 +1,11 @@
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 import httpx
 
+from services.utils import safe_float
 
-def safe_float(val: Any, default: Optional[float] = None) -> Optional[float]:
-    try:
-        if val is None or val in ("unknown", "unavailable", ""):
-            return default
-        return float(val)
-    except Exception:
-        return default
+__all__ = ["DataCollector", "safe_float"]
 
 
 class DataCollector(ABC):

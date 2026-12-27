@@ -1,9 +1,13 @@
-from typing import Any, Dict, List, Optional
+import logging
+from typing import Any, Dict, List
 
 import httpx
 
 from entities import AMS_TRAYS, HA_ENTITIES, NAS_DRIVES
 from services.collectors.base import DataCollector, safe_float
+from services.utils import normalize_hex_color
+
+logger = logging.getLogger("visiondeck.collectors.ha")
 
 
 class HomeAssistantCollector(DataCollector):
@@ -25,8 +29,16 @@ class HomeAssistantCollector(DataCollector):
             )
             if r.status_code != 200:
                 return {"connected": False, "reason": f"http_{r.status_code}"}
-            by_id = {x["entity_id"]: x for x in r.json()}
+            raw_states = r.json()
+            if not isinstance(raw_states, list):
+                return {"connected": False, "reason": "invalid_payload"}
+            by_id = {
+                x["entity_id"]: x
+                for x in raw_states
+                if isinstance(x, dict) and isinstance(x.get("entity_id"), str)
+            }
         except Exception as exc:
+            logger.debug("Home Assistant poll failed: %s", exc)
             return {"connected": False, "reason": str(exc)}
 
         return {
@@ -191,13 +203,8 @@ class HomeAssistantCollector(DataCollector):
             if not ent:
                 ams_trays.append({"slot": label, "name": "Empty", "type": "", "color": "#334155", "remain": None, "empty": True})
                 continue
-            attrs = ent.get("attributes", {})
-            color = attrs.get("color") or "#64748b"
-            if isinstance(color, str):
-                if not color.startswith("#") and len(color) in (6, 8):
-                    color = "#" + color[:6]
-                elif color.startswith("#") and len(color) == 9:
-                    color = color[:7]
+            attrs = ent.get("attributes") or {}
+            color = normalize_hex_color(attrs.get("color"), default="#64748b")
             empty = bool(attrs.get("empty", False) or ent.get("state") in ("Empty", "unknown", "unavailable"))
             ams_trays.append(
                 {
@@ -212,6 +219,9 @@ class HomeAssistantCollector(DataCollector):
 
         status = str(self._val(by_id, "x2d_status", "idle") or "idle")
         printing = status.lower() in ("running", "prepare", "printing", "pause", "paused")
+        left_nozzle = safe_float(self._val(by_id, "x2d_left_nozzle"))
+        if left_nozzle is None:
+            left_nozzle = safe_float(self._val(by_id, "x2d_nozzle"))
         return {
             "online": self._val(by_id, "x2d_online") == "on",
             "status": status,
@@ -221,7 +231,7 @@ class HomeAssistantCollector(DataCollector):
             "remaining_min": int(safe_float(self._val(by_id, "x2d_remaining"), 0) or 0),
             "filename": self._val(by_id, "x2d_filename", ""),
             "current_layer": self._val(by_id, "x2d_layer", ""),
-            "left_nozzle": safe_float(self._val(by_id, "x2d_left_nozzle")) or safe_float(self._val(by_id, "x2d_nozzle")),
+            "left_nozzle": left_nozzle,
             "right_nozzle": safe_float(self._val(by_id, "x2d_right_nozzle")),
             "chamber_temp": safe_float(self._val(by_id, "x2d_chamber")),
             "bed_temp": safe_float(self._val(by_id, "x2d_bed")),

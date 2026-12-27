@@ -1,8 +1,11 @@
 import asyncio
+import logging
 import time
 from typing import Any, Dict, List
 
 import httpx
+
+logger = logging.getLogger("visiondeck.aggregator")
 
 from config import settings_repo
 from services.collectors.base import DataCollector
@@ -41,7 +44,12 @@ class DashboardAggregator:
 
         payload: Dict[str, Any] = {"ts": int(time.time())}
         for collector, result in zip(self._collectors, results):
-            payload[collector.name] = result if isinstance(result, dict) else {"connected": False}
+            if isinstance(result, dict):
+                payload[collector.name] = result
+            else:
+                if isinstance(result, Exception):
+                    logger.warning("Collector %s raised unexpected error: %s", collector.name, result)
+                payload[collector.name] = {"connected": False}
 
         # Evaluate automatic Eye-Care Night Mode & synchronize backlight
         night_mode = night_mode_controller.evaluate(payload.get("ha") or {}, settings=settings)
