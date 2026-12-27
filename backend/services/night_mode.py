@@ -4,13 +4,16 @@ Decoupled from hardware specifics via `DisplayController` adapter and from
 presence detection via Observer callbacks.
 """
 
-import asyncio
 import datetime
+import logging
 import time
 from typing import Any, Callable, Dict, List, Optional
 
 from config import settings_repo
 from services.hardware import DisplayController, display_controller
+from services.utils import clamp_int, safe_int, spawn_background_task
+
+logger = logging.getLogger("visiondeck.night_mode")
 
 
 def _in_hour_window(hour: int, start_hour: int, end_hour: int) -> bool:
@@ -30,7 +33,7 @@ class NightModeController:
         self._override_until: float = 0.0
         self._last_active: Optional[bool] = None
         self._last_brightness: Optional[int] = None
-        self._last_presence_ts: float = 0.0
+        self._last_presence_ts: Optional[float] = None
         self._last_living_light_off: bool = False
         self._brightness_listeners: List[Callable[[int], None]] = []
 
@@ -42,10 +45,11 @@ class NightModeController:
         if mode not in ("auto", "on", "off"):
             mode = "auto"
         self._override = mode
-        self._override_until = (time.time() + ttl_min * 60) if (mode != "auto" and ttl_min > 0) else 0.0
+        ttl = max(0, safe_int(ttl_min, 0))
+        self._override_until = (time.monotonic() + ttl * 60) if (mode != "auto" and ttl > 0) else 0.0
 
     def notify_presence_motion(self) -> None:
-        self._last_presence_ts = time.time()
+        self._last_presence_ts = time.monotonic()
         if self._override == "auto":
             self.evaluate(ha_data=None)
 
@@ -53,8 +57,10 @@ class NightModeController:
         settings = settings or settings_repo.load()
         if not settings.get("camera_wake_enabled", False):
             return False
-        hold_sec = max(15, int(settings.get("night_wake_hold_min", 2)) * 60)
-        return self._last_presence_ts > 0 and (time.time() - self._last_presence_ts) < hold_sec
+        if self._last_presence_ts is None:
+            return False
+        hold_sec = max(15, safe_int(settings.get("night_wake_hold_min"), 2) * 60)
+        return (time.monotonic() - self._last_presence_ts) < hold_sec
 
     def evaluate(
         self,
@@ -62,25 +68,25 @@ class NightModeController:
         settings: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         settings = settings or settings_repo.load()
-        now_ts = time.time()
-        if self._override != "auto" and self._override_until and now_ts >= self._override_until:
+        now_mono = time.monotonic()
+        if self._override != "auto" and self._override_until and now_mono >= self._override_until:
             self._override = "auto"
             self._override_until = 0.0
 
         enabled = bool(settings.get("night_mode_enabled", True))
-        start_h = int(settings.get("night_start_hour", 23))
-        end_h = int(settings.get("night_end_hour", 7))
+        start_h = safe_int(settings.get("night_start_hour"), 23) % 24
+        end_h = safe_int(settings.get("night_end_hour"), 7) % 24
         follow_light = bool(settings.get("night_follow_living_light", True))
-        night_bl = max(5, min(100, int(settings.get("night_brightness", 15))))
-        night_wake_bl = max(15, min(100, int(settings.get("night_wake_brightness", 45))))
-        day_bl = max(10, min(100, int(settings.get("day_brightness", 100))))
+        night_bl = clamp_int(settings.get("night_brightness"), 5, 100, 15)
+        night_wake_bl = clamp_int(settings.get("night_wake_brightness"), 15, 100, 45)
+        day_bl = clamp_int(settings.get("day_brightness"), 10, 100, 100)
 
         now_hour = datetime.datetime.now().hour
         in_schedule = _in_hour_window(now_hour, start_h, end_h)
 
         if isinstance(ha_data, dict) and ha_data.get("connected"):
             for ctrl in ha_data.get("controls") or []:
-                if ctrl.get("id") == "living_light":
+                if isinstance(ctrl, dict) and ctrl.get("id") == "living_light":
                     self._last_living_light_off = not bool(ctrl.get("active"))
                     break
 
@@ -105,12 +111,14 @@ class NightModeController:
             if enabled or self._override != "auto":
                 if prev_bl is not None and abs(target_bl - prev_bl) >= 5:
                     for cb in self._brightness_listeners:
-                        cb(target_bl)
-                try:
-                    loop = asyncio.get_running_loop()
-                    loop.create_task(self._display.set_brightness(target_bl))
-                except RuntimeError:
-                    pass
+                        try:
+                            cb(target_bl)
+                        except Exception as exc:
+                            logger.warning("Brightness listener failed: %s", exc)
+                spawn_background_task(
+                    self._display.set_brightness(target_bl),
+                    name=f"backlight-{target_bl}",
+                )
 
         return {
             "active": active,

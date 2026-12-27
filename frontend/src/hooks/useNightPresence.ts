@@ -28,44 +28,60 @@ export function useNightPresence({
 
   useEffect(() => {
     if (!showNightClock) return
-    const timer = setInterval(async () => {
+    const controller = new AbortController()
+    let inFlight = false
+
+    const pollPresence = async () => {
+      if (inFlight || controller.signal.aborted) return
+      inFlight = true
       try {
-        const r = await fetch('/api/host/presence')
-        if (r.ok) {
+        const r = await fetch('/api/host/presence', { signal: controller.signal })
+        if (r.ok && !controller.signal.aborted) {
           const p = await r.json()
           if (p.night_awake) refresh()
         }
       } catch {
-        // ignore transient poll errors
+        // ignore aborted or transient poll errors
+      } finally {
+        inFlight = false
       }
-    }, 1200)
-    return () => clearInterval(timer)
+    }
+
+    const timer = setInterval(() => void pollPresence(), 1200)
+    return () => {
+      clearInterval(timer)
+      controller.abort()
+    }
   }, [showNightClock, refresh])
 
   const toggleNightMode = useCallback(async () => {
     const currentlyNight = !!data?.night_mode?.active
     const nextMode = currentlyNight ? 'off' : 'on'
     try {
-      await fetch('/api/host/night-mode', {
+      const r = await fetch('/api/host/night-mode', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mode: nextMode, ttl_min: currentlyNight ? 30 : 0 }),
       })
+      if (!r.ok) {
+        onNotify('切换夜间护眼模式失败')
+        return
+      }
       onNotify(currentlyNight ? '已退出护眼模式（30 分钟内保持总览）' : '已进入夜间护眼模式')
       refresh()
     } catch {
-      // ignore
+      onNotify('网络异常，夜间模式切换失败')
     }
   }, [data?.night_mode?.active, refresh, onNotify])
 
   const exitNightClock = useCallback(async () => {
     try {
-      await fetch('/api/host/night-mode', {
+      const r = await fetch('/api/host/night-mode', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mode: 'off', ttl_min: 30 }),
       })
-      refresh()
+      if (r.ok) refresh()
     } catch {
       // ignore
     }

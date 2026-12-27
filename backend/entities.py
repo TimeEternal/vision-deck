@@ -5,9 +5,12 @@ falling back to clean sanitized example defaults for open-source distribution.
 """
 
 import json
-from typing import Dict, List, Tuple
+import logging
+from typing import Any, Dict, List, Tuple
 
 from config import DATA_DIR
+
+logger = logging.getLogger("visiondeck.entities")
 
 ENTITIES_FILE = DATA_DIR / "entities.json"
 
@@ -89,21 +92,36 @@ DEFAULT_NAS_DRIVES: List[Tuple[str, str]] = [
 ]
 
 
-def _load_overrides() -> dict:
+def _load_overrides() -> Dict[str, Any]:
     if ENTITIES_FILE.exists():
         try:
-            return json.loads(ENTITIES_FILE.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+            loaded = json.loads(ENTITIES_FILE.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                return loaded
+            logger.warning("Ignoring non-object entities override file at %s", ENTITIES_FILE)
+        except (OSError, json.JSONDecodeError) as exc:
+            logger.warning("Failed to load entities overrides from %s: %s", ENTITIES_FILE, exc)
     return {}
 
 
-_overrides = _load_overrides()
+def _parse_pairs(raw: Any, fallback: List[Tuple[str, str]]) -> List[Tuple[str, str]]:
+    if not isinstance(raw, list):
+        return list(fallback)
+    pairs: List[Tuple[str, str]] = []
+    for item in raw:
+        if isinstance(item, (list, tuple)) and len(item) >= 2:
+            pairs.append((str(item[0]), str(item[1])))
+    return pairs if pairs else list(fallback)
 
-HA_ENTITIES: Dict[str, str] = {**DEFAULT_HA_ENTITIES, **_overrides.get("ha_entities", {})}
-AMS_TRAYS: List[Tuple[str, str]] = [
-    (pair[0], pair[1]) for pair in _overrides.get("ams_trays", DEFAULT_AMS_TRAYS)
-]
-NAS_DRIVES: List[Tuple[str, str]] = [
-    (pair[0], pair[1]) for pair in _overrides.get("nas_drives", DEFAULT_NAS_DRIVES)
-]
+
+_overrides = _load_overrides()
+_ha_override = _overrides.get("ha_entities")
+_valid_ha_override = (
+    {str(k): str(v) for k, v in _ha_override.items() if isinstance(k, str) and isinstance(v, str)}
+    if isinstance(_ha_override, dict)
+    else {}
+)
+
+HA_ENTITIES: Dict[str, str] = {**DEFAULT_HA_ENTITIES, **_valid_ha_override}
+AMS_TRAYS: List[Tuple[str, str]] = _parse_pairs(_overrides.get("ams_trays"), DEFAULT_AMS_TRAYS)
+NAS_DRIVES: List[Tuple[str, str]] = _parse_pairs(_overrides.get("nas_drives"), DEFAULT_NAS_DRIVES)

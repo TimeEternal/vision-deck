@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { Lightbulb, Printer, Video, X } from 'lucide-react'
 import { AmsTray, X2DState } from '../../types'
 import { GlassModal } from '../common/GlassModal'
@@ -20,6 +20,12 @@ export const X2DModal: React.FC<X2DModalProps> = ({
   onToggleLight,
   onClose,
 }) => {
+  const [camFailed, setCamFailed] = useState(false)
+
+  useEffect(() => {
+    setCamFailed(false)
+  }, [camTick, x2d?.camera_url])
+
   return (
     <GlassModal panelClassName="w-full max-w-5xl rounded-[28px] p-6 space-y-5">
         <div className="flex items-center justify-between">
@@ -30,6 +36,7 @@ export const X2DModal: React.FC<X2DModalProps> = ({
           <div className="flex items-center gap-2">
             {haConnected && (
               <button
+                type="button"
                 onClick={onToggleLight}
                 className={`px-3.5 py-1.5 rounded-full text-xs flex items-center gap-1.5 border transition ${
                   x2d?.chamber_light
@@ -42,6 +49,7 @@ export const X2DModal: React.FC<X2DModalProps> = ({
               </button>
             )}
             <button
+              type="button"
               onClick={onClose}
               className="px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs flex items-center gap-1.5"
             >
@@ -52,16 +60,23 @@ export const X2DModal: React.FC<X2DModalProps> = ({
 
         <div className="grid grid-cols-12 gap-5">
           <div className="col-span-7 aspect-video rounded-2xl overflow-hidden bg-black/60 border border-white/15 relative flex items-center justify-center">
-            {haConnected && x2d?.online && x2d?.camera_url ? (
+            {haConnected && x2d?.online && x2d?.camera_url && !camFailed ? (
               <img
                 src={`${x2d.camera_url}?t=${camTick}`}
                 alt="X2D Live"
                 className="w-full h-full object-cover"
+                onError={() => setCamFailed(true)}
               />
             ) : (
               <div className="text-center text-white/50 text-sm space-y-2">
                 <Video className="w-8 h-8 mx-auto opacity-50" />
-                <p>{haConnected ? 'X2D 摄像头当前离线' : '配置 HA Token 后实时加载 X2D 摄像头画面'}</p>
+                <p>
+                  {haConnected
+                    ? camFailed
+                      ? 'X2D 摄像头画面暂时不可用，正在自动重试…'
+                      : 'X2D 摄像头当前离线'
+                    : '配置 HA Token 后实时加载 X2D 摄像头画面'}
+                </p>
               </div>
             )}
           </div>

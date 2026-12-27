@@ -57,18 +57,19 @@ export const WallpaperCinemaView: React.FC<WallpaperCinemaViewProps> = ({
           点击屏幕任意位置返回战情总览 · 点击右下角切换下一张壁纸
         </div>
         {currentWallpaper && (
-          <div
+          <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation()
               onNextWallpaper()
             }}
-            className="vision-glass-subtle px-4 py-2 rounded-full text-xs text-white/85 flex items-center gap-2 hover:bg-white/15 transition"
+            className="vision-glass-subtle px-4 py-2 rounded-full text-xs text-white/85 flex items-center gap-2 hover:bg-white/15 transition text-left"
           >
             <ImageIcon className="w-3.5 h-3.5 text-sky-300" />
             <span>
               {currentWallpaper.source} · {currentWallpaper.location}
             </span>
-          </div>
+          </button>
         )}
       </div>
     </div>

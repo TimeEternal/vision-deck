@@ -61,6 +61,7 @@ export const DockBar: React.FC<DockBarProps> = ({
           const isAct = activeTab === item.id
           return (
             <motion.button
+              type="button"
               key={item.id}
               whileTap={{ scale: 0.94 }}
               onClick={() => onSelectTab(item.id)}
@@ -121,6 +122,7 @@ export const DockBar: React.FC<DockBarProps> = ({
         )}
 
         <motion.button
+          type="button"
           whileTap={{ scale: 0.88, rotate: 90 }}
           onClick={onNextWallpaper}
           title="切换下一张 Bing/聚焦壁纸"
@@ -130,6 +132,7 @@ export const DockBar: React.FC<DockBarProps> = ({
         </motion.button>
 
         <motion.button
+          type="button"
           whileTap={{ scale: 0.9 }}
           onClick={onToggleNightMode}
           title="切换夜间护眼极简时钟模式"
@@ -143,6 +146,7 @@ export const DockBar: React.FC<DockBarProps> = ({
         </motion.button>
 
         <motion.button
+          type="button"
           whileTap={{ scale: 0.9 }}
           onClick={onSleepScreen}
           title="立即熄屏（挥手或动鼠标唤醒）"
@@ -152,6 +156,7 @@ export const DockBar: React.FC<DockBarProps> = ({
         </motion.button>
 
         <motion.button
+          type="button"
           whileTap={{ scale: 0.9 }}
           onClick={onOpenSettings}
           title="设置"

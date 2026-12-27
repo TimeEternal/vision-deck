@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { ChevronRight, Printer } from 'lucide-react'
 import { AmsTray, DashboardData } from '../types'
 import { formatDurationMin } from '../utils/format'
@@ -19,6 +19,11 @@ export const PrinterX2DCard: React.FC<PrinterX2DCardProps> = ({
   const haConnected = !!data?.ha?.connected
   const x2d = data?.ha?.x2d
   const collapsed = haConnected && x2d && !x2d.printing && !!data?.prefs?.auto_collapse_x2d_idle
+  const [camFailed, setCamFailed] = useState(false)
+
+  useEffect(() => {
+    setCamFailed(false)
+  }, [camTick, x2d?.camera_url])
 
   return (
     <div
@@ -55,20 +60,18 @@ export const PrinterX2DCard: React.FC<PrinterX2DCardProps> = ({
       {!collapsed ? (
         <div className="flex gap-3 items-center">
           <div className="w-[100px] h-[68px] xl:w-[116px] xl:h-[78px] rounded-2xl overflow-hidden bg-black/45 border border-white/10 shrink-0 relative flex flex-col items-center justify-center gap-1">
-            {haConnected && x2d?.online && x2d?.camera_url ? (
+            {haConnected && x2d?.online && x2d?.camera_url && !camFailed ? (
               <img
                 src={`${x2d.camera_url}?t=${camTick}`}
                 alt="X2D"
                 className="w-full h-full object-cover"
-                onError={(e) => {
-                  ;(e.currentTarget as HTMLImageElement).style.display = 'none'
-                }}
+                onError={() => setCamFailed(true)}
               />
             ) : (
               <>
                 <Printer className="w-5 h-5 text-white/30" />
                 <span className="text-[10px] text-white/40">
-                  {haConnected ? (x2d?.online ? '画面就绪' : '电源已关') : '待连 HA'}
+                  {haConnected ? (x2d?.online ? (camFailed ? '画面重连中' : '画面就绪') : '电源已关') : '待连 HA'}
                 </span>
               </>
             )}

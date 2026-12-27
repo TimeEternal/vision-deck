@@ -6,6 +6,7 @@ PulseAudio (`paplay`), `mpg123`, or `ffplay` through the host's built-in speaker
 
 import asyncio
 import hashlib
+import logging
 import os
 import shutil
 import tempfile
@@ -13,6 +14,9 @@ from pathlib import Path
 from typing import Optional
 
 from config import settings_repo
+from services.utils import clamp_int, run_subprocess
+
+logger = logging.getLogger("visiondeck.tts")
 
 TTS_CACHE_DIR = Path(tempfile.gettempdir()) / "visiondeck_tts"
 TTS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -63,7 +67,7 @@ class TtsAnnouncer:
 
         async with self._lock:
             voice = str(settings.get("tts_voice") or "zh-CN-XiaoxiaoNeural")
-            volume = max(10, min(100, int(settings.get("tts_volume") or 80)))
+            volume = clamp_int(settings.get("tts_volume"), 10, 100, 80)
             try:
                 audio_path = await self._synthesize(text, voice)
                 ok, err = await self._play_file(audio_path, volume)
@@ -74,10 +78,12 @@ class TtsAnnouncer:
                 self._last_error = err
                 return {"ok": False, "reason": err}
             except Exception as exc:
+                logger.warning("TTS announcement failed: %s", exc)
                 self._last_error = str(exc)
                 return {"ok": False, "reason": str(exc)}
 
     async def _synthesize(self, text: str, voice: str) -> Path:
+        TTS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
         key = hashlib.sha1(f"{voice}:{text}".encode("utf-8")).hexdigest()[:16]
         out_path = TTS_CACHE_DIR / f"tts_{key}.mp3"
         if out_path.exists() and out_path.stat().st_size > 256:
@@ -85,8 +91,14 @@ class TtsAnnouncer:
 
         import edge_tts  # type: ignore
 
-        communicate = edge_tts.Communicate(text=text, voice=voice)
-        await communicate.save(str(out_path))
+        tmp_path = TTS_CACHE_DIR / f".tts_{key}.{os.getpid()}.tmp.mp3"
+        try:
+            communicate = edge_tts.Communicate(text=text, voice=voice)
+            await communicate.save(str(tmp_path))
+            os.replace(tmp_path, out_path)
+        except Exception:
+            tmp_path.unlink(missing_ok=True)
+            raise
         self._prune_cache(max_files=30)
         return out_path
 
@@ -95,23 +107,14 @@ class TtsAnnouncer:
 
         # Adjust PulseAudio / PipeWire sink volume if pactl is available
         if shutil.which("pactl"):
-            try:
-                p_vol = await asyncio.create_subprocess_exec(
-                    "pactl", "set-sink-mute", "@DEFAULT_SINK@", "0",
-                    env=env,
-                    stdout=asyncio.subprocess.DEVNULL,
-                    stderr=asyncio.subprocess.DEVNULL,
-                )
-                await p_vol.wait()
-                p_vol2 = await asyncio.create_subprocess_exec(
-                    "pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{volume}%",
-                    env=env,
-                    stdout=asyncio.subprocess.DEVNULL,
-                    stderr=asyncio.subprocess.DEVNULL,
-                )
-                await p_vol2.wait()
-            except Exception:
-                pass
+            for args in (
+                ["pactl", "set-sink-mute", "@DEFAULT_SINK@", "0"],
+                ["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{volume}%"],
+            ):
+                try:
+                    await run_subprocess(args, env=env, timeout=3.0)
+                except OSError as exc:
+                    logger.debug("pactl command failed: %s", exc)
 
         # Prefer mpg123 / ffplay for MP3; paplay on Debian 13+ also decodes MP3 via libsndfile
         candidates = []
@@ -128,17 +131,12 @@ class TtsAnnouncer:
         last_err = "playback_failed"
         for cmd in candidates:
             try:
-                proc = await asyncio.create_subprocess_exec(
-                    *cmd,
-                    env=env,
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
-                )
-                _, stderr = await asyncio.wait_for(proc.communicate(), timeout=30.0)
-                if proc.returncode == 0:
+                rc, _, stderr_bytes = await run_subprocess(cmd, env=env, timeout=30.0, capture_stderr=True)
+                if rc == 0:
                     return True, ""
-                last_err = stderr.decode("utf-8", errors="ignore").strip() or f"exit_{proc.returncode}"
-            except Exception as exc:
+                stderr = stderr_bytes.decode("utf-8", errors="ignore").strip()
+                last_err = stderr or (f"exit_{rc}" if rc is not None else "playback_timeout")
+            except OSError as exc:
                 last_err = str(exc)
         return False, last_err
 

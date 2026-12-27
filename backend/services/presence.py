@@ -6,6 +6,7 @@ without hardcoded cross-service dependencies.
 """
 
 import asyncio
+import logging
 import os
 import time
 from typing import Callable, List, Optional
@@ -18,6 +19,9 @@ from services.hardware import (
     V4l2YuyvSampler,
     display_controller,
 )
+from services.utils import safe_int
+
+logger = logging.getLogger("visiondeck.presence")
 
 SENSITIVITY_THRESHOLDS = {
     "high": 4.0,
@@ -41,7 +45,7 @@ class PresenceWatcher:
         self._running = False
         self._cam_active = False
         self._media_active = False
-        self._last_motion_ts: float = time.time()
+        self._last_motion_ts: float = time.monotonic()
         self._motion_score: float = 0.0
         self._ambient_luma: float = 0.0
         self._screen_is_off: bool = False
@@ -57,15 +61,15 @@ class PresenceWatcher:
 
     def suppress_motion(self, seconds: float = 3.0) -> None:
         """Suppresses transient camera glare right after screen wake/dim transitions."""
-        self._ignore_motion_until = max(self._ignore_motion_until, time.time() + seconds)
+        self._ignore_motion_until = max(self._ignore_motion_until, time.monotonic() + seconds)
 
     def notify_media_active(self, active: bool) -> None:
         self._media_active = active
         if active:
-            self._last_motion_ts = time.time()
+            self._last_motion_ts = time.monotonic()
 
     def notify_manual_wake(self) -> None:
-        self._last_motion_ts = time.time()
+        self._last_motion_ts = time.monotonic()
         self._screen_is_off = False
         self.suppress_motion(2.5)
 
@@ -114,6 +118,7 @@ class PresenceWatcher:
                     grid = await asyncio.to_thread(sampler.grab_luma_grid)
                 except Exception as exc:
                     self._last_error = str(exc)
+                    logger.warning("Camera frame grab failed, resetting sampler: %s", exc)
                     await asyncio.to_thread(sampler.close)
                     sampler, prev_grid = None, None
                     self._cam_active = False
@@ -129,11 +134,12 @@ class PresenceWatcher:
             if sampler is not None:
                 try:
                     sampler.close()
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("Camera close failed during shutdown: %s", exc)
             self._cam_active = False
 
     async def _open_and_warmup(self) -> tuple[Optional[LumaFrameSampler], Optional[bytes]]:
+        sampler: Optional[LumaFrameSampler] = None
         try:
             sampler = self._sampler_factory()
             await asyncio.to_thread(sampler.open)
@@ -143,15 +149,21 @@ class PresenceWatcher:
             prev_grid = await asyncio.to_thread(sampler.grab_luma_grid)
             self._cam_active = True
             self._last_error = None
-            self._last_motion_ts = time.time()
+            self._last_motion_ts = time.monotonic()
             return sampler, prev_grid
         except Exception as exc:
+            if sampler is not None:
+                try:
+                    await asyncio.to_thread(sampler.close)
+                except Exception:
+                    pass
+            logger.warning("Camera open/warmup failed: %s", exc)
             self._last_error = str(exc)
             self._cam_active = False
             return None, None
 
     async def _evaluate_frame(self, grid: bytes, prev_grid: bytes, settings: dict) -> None:
-        now = time.time()
+        now = time.monotonic()
         n = len(grid)
         raw_mad = sum(abs(a - b) for a, b in zip(grid, prev_grid)) / n
         mean_luma = sum(grid) / n
@@ -167,14 +179,17 @@ class PresenceWatcher:
         if now >= self._ignore_motion_until and score >= threshold:
             self._last_motion_ts = now
             for listener in self._motion_listeners:
-                listener()
+                try:
+                    listener()
+                except Exception as exc:
+                    logger.warning("Presence motion listener failed: %s", exc)
 
             if self._screen_is_off or await self._display.is_dpms_off():
                 self._screen_is_off = False
                 self.suppress_motion(3.0)
                 await self._display.set_power("on")
 
-        idle_min = max(1, int(settings.get("camera_idle_sleep_min") or 15))
+        idle_min = max(1, safe_int(settings.get("camera_idle_sleep_min"), 15))
         if (
             not self._screen_is_off
             and not self._media_active
@@ -192,7 +207,7 @@ class PresenceWatcher:
             "active": self._cam_active,
             "motion_score": self._motion_score,
             "ambient_luma": self._ambient_luma,
-            "idle_sec": int(max(0, time.time() - self._last_motion_ts)),
+            "idle_sec": int(max(0, time.monotonic() - self._last_motion_ts)),
             "slept_by_presence": self._screen_is_off,
             "night_awake": night_awake,
             "last_error": self._last_error,

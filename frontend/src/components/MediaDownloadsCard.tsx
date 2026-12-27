@@ -1,7 +1,12 @@
 import React from 'react'
 import { ChevronRight, Disc3, Film, Maximize2, Music, Pause } from 'lucide-react'
 import { DashboardData, EmbeddedAppTarget } from '../types'
-import { formatSec } from '../utils/format'
+import {
+  buildEmbeddedAppTarget,
+  computeEmbyPlayback,
+  formatAudioQuality,
+  formatSec,
+} from '../utils/format'
 
 interface MediaDownloadsCardProps {
   data: DashboardData | null
@@ -19,28 +24,13 @@ export const MediaDownloadsCard: React.FC<MediaDownloadsCardProps> = ({
   const embySession = data?.emby?.session || null
   const naviPlaying = !!data?.navidrome?.playing
 
-  const openNavidrome = () =>
-    onOpenApp({
-      title: 'Navidrome 音乐库',
-      url: data?.links?.navidrome || 'http://192.168.1.100:7006',
-    })
-
-  const openEmby = () =>
-    onOpenApp({
-      title: 'Emby 影音库',
-      url: data?.links?.emby || 'http://192.168.1.100:7003',
-    })
+  const openNavidrome = () => onOpenApp(buildEmbeddedAppTarget('navidrome', data?.links))
+  const openEmby = () => onOpenApp(buildEmbeddedAppTarget('emby', data?.links))
 
   // Smooth local second interpolation for active Emby video playback
-  const embyPos = embySession
-    ? embySession.paused
-      ? embySession.position_sec
-      : Math.min(embySession.duration_sec || Infinity, embySession.position_sec + elapsedOffsetSec)
-    : 0
-  const embyPct =
-    embySession && embySession.duration_sec > 0
-      ? Math.min(100, (embyPos / embySession.duration_sec) * 100)
-      : embySession?.progress_pct || 0
+  const embyPlayback = embySession ? computeEmbyPlayback(embySession, elapsedOffsetSec) : null
+  const embyPos = embyPlayback?.positionSec ?? 0
+  const embyPct = embyPlayback?.progressPct ?? 0
 
   return (
     <div className="col-span-5 vision-glass rounded-[22px] p-3 xl:p-4 h-full flex flex-col justify-between gap-2">
@@ -172,9 +162,7 @@ export const MediaDownloadsCard: React.FC<MediaDownloadsCardProps> = ({
               </div>
               <div className="flex items-center justify-between text-[10px] font-mono text-white/65 pt-0.5">
                 <span className="px-1.5 py-0.5 rounded bg-sky-400/15 text-sky-200">
-                  {[data?.navidrome?.suffix, data?.navidrome?.bitrate ? `${data.navidrome.bitrate}k` : '']
-                    .filter(Boolean)
-                    .join(' · ') || 'Hi-Fi'}
+                  {formatAudioQuality(data?.navidrome?.suffix, data?.navidrome?.bitrate)}
                 </span>
                 <span>时长 {formatSec(data?.navidrome?.duration)}</span>
               </div>

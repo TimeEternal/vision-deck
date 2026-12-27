@@ -40,13 +40,15 @@ app.include_router(host.router)
 app.include_router(events.router)
 
 if DIST_DIR.exists():
-    assets_dir = DIST_DIR / "assets"
+    dist_root = DIST_DIR.resolve()
+    assets_dir = dist_root / "assets"
     if assets_dir.exists():
         app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
 
     @app.get("/{full_path:path}")
     async def serve_spa(full_path: str):
-        candidate = DIST_DIR / full_path
-        if full_path and candidate.exists() and candidate.is_file():
-            return FileResponse(candidate)
-        return FileResponse(DIST_DIR / "index.html")
+        if full_path:
+            candidate = (dist_root / full_path).resolve()
+            if candidate.is_relative_to(dist_root) and candidate.is_file():
+                return FileResponse(candidate)
+        return FileResponse(dist_root / "index.html")

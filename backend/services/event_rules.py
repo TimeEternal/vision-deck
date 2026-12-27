@@ -5,10 +5,15 @@ subclass of `EventRule` without modifying `EventEngine`.
 """
 
 import json
+import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+from services.utils import atomic_write_json, safe_float, safe_int
+
+logger = logging.getLogger("visiondeck.event_rules")
 
 
 @dataclass
@@ -35,9 +40,12 @@ class EventStateRepository:
     def _load(self) -> Dict[str, Any]:
         if self._path.exists():
             try:
-                return json.loads(self._path.read_text(encoding="utf-8"))
-            except Exception:
-                pass
+                loaded = json.loads(self._path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    return loaded
+                logger.warning("Ignoring non-object event state at %s", self._path)
+            except (OSError, json.JSONDecodeError) as exc:
+                logger.warning("Failed to load event state from %s: %s", self._path, exc)
         return {}
 
     def get(self, key: str, default: Any = None) -> Any:
@@ -46,12 +54,9 @@ class EventStateRepository:
     def set_many(self, updates: Dict[str, Any]) -> None:
         self._data.update(updates)
         try:
-            self._path.write_text(
-                json.dumps(self._data, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
-        except Exception:
-            pass
+            atomic_write_json(self._path, self._data)
+        except OSError as exc:
+            logger.warning("Failed to persist event state to %s: %s", self._path, exc)
 
 
 class EventRule(ABC):
@@ -83,9 +88,11 @@ class X2DPrintEventRule(EventRule):
         emitted: List[EventSpec] = []
         printing = bool(x2d.get("printing"))
         status = str(x2d.get("status") or "idle").lower()
-        progress = int(x2d.get("progress") or 0)
+        progress = safe_int(x2d.get("progress"), 0)
         filename = str(x2d.get("filename") or "当前模型").strip()
         cam_url = x2d.get("camera_url")
+        bed_temp = x2d.get("bed_temp")
+        bed_temp_str = bed_temp if bed_temp is not None else "--"
 
         if self._prev_status is not None:
             finished = (
@@ -99,7 +106,7 @@ class X2DPrintEventRule(EventRule):
                         level="success",
                         title="拓竹 X2D 打印已完成",
                         subtitle=filename,
-                        detail=f"进度 {progress}% · 热床 {x2d.get('bed_temp') or '--'}°C · 可以取件了",
+                        detail=f"进度 {progress}% · 热床 {bed_temp_str}°C · 可以取件了",
                         image_url=cam_url,
                         action="open_x2d",
                         action_label="查看仓内监控",
@@ -140,7 +147,7 @@ class ScaleWeighInEventRule(EventRule):
         if not ha.get("connected"):
             return []
         health = ha.get("health") or {}
-        weight = health.get("weight_kg")
+        weight = safe_float(health.get("weight_kg"))
         if weight is None:
             return []
 

@@ -1,6 +1,7 @@
 import React from 'react'
 import { Box, X } from 'lucide-react'
 import { DashboardData, EmbeddedAppTarget } from '../../types'
+import { buildEmbeddedAppTarget } from '../../utils/format'
 import { GlassModal } from '../common/GlassModal'
 
 interface SpoolmanModalProps {
@@ -25,16 +26,14 @@ export const SpoolmanModal: React.FC<SpoolmanModalProps> = ({ data, onOpenFull, 
               type="button"
               onClick={() => {
                 onClose()
-                onOpenFull({
-                  title: 'Spoolman 完整管理',
-                  url: data?.links?.spoolman || 'http://192.168.1.100:8010',
-                })
+                onOpenFull(buildEmbeddedAppTarget('spoolman', data?.links))
               }}
               className="px-3.5 py-1.5 rounded-full bg-white/12 hover:bg-white/20 text-xs"
             >
               打开完整 Spoolman
             </button>
             <button
+              type="button"
               onClick={onClose}
               className="px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs flex items-center gap-1"
             >

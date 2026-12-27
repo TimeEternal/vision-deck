@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Request
 
+from routers import parse_json_object
 from services.events import event_engine
 from services.tts import tts_announcer
 
@@ -22,7 +23,7 @@ async def dismiss_event(event_id: str):
 
 @router.post("/test")
 async def trigger_test_event(request: Request):
-    body = await request.json() if await request.body() else {}
+    body = await parse_json_object(request, allow_empty=True)
     kind = str(body.get("kind") or "x2d_finish")
     speak = bool(body.get("speak", True))
     ev = event_engine.emit_test(kind=kind, speak=speak)
@@ -31,7 +32,7 @@ async def trigger_test_event(request: Request):
 
 @router.post("/test-tts")
 async def trigger_test_tts(request: Request):
-    body = await request.json() if await request.body() else {}
+    body = await parse_json_object(request, allow_empty=True)
     text = str(body.get("text") or "你好，VisionDeck 语音播报系统运行正常。")
     res = await tts_announcer.speak(text, force=True, is_night=False)
     return res

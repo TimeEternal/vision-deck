@@ -1,6 +1,6 @@
 """Whole-home Event Bus / Mediator coordinating EventRule strategies and TTS."""
 
-import asyncio
+import logging
 import time
 import uuid
 from typing import Any, Callable, Dict, List, Optional
@@ -16,8 +16,13 @@ from services.event_rules import (
     X2DPrintEventRule,
 )
 from services.tts import tts_announcer
+from services.utils import spawn_background_task
+
+logger = logging.getLogger("visiondeck.events")
 
 STATE_FILE = DATA_DIR / "event_state.json"
+MAX_ACTIVE_EVENTS = 20
+MAX_DISMISSED_IDS = 100
 
 
 class EventEngine:
@@ -47,7 +52,12 @@ class EventEngine:
             return []
 
         for rule in self._rules:
-            for spec in rule.evaluate(payload, self._store):
+            try:
+                specs = rule.evaluate(payload, self._store)
+            except Exception as exc:
+                logger.warning("Event rule %s failed: %s", type(rule).__name__, exc)
+                continue
+            for spec in specs:
                 self._emit(spec, is_night=is_night)
 
         return self.active_events()
@@ -68,11 +78,17 @@ class EventEngine:
             "expires_at": now + spec.ttl_sec,
         }
         self._events.insert(0, ev)
-        self._events = self._events[:20]
+        self._events = self._events[:MAX_ACTIVE_EVENTS]
+        self._prune_dismissed()
 
         if spec.spoken_text and self._on_announce:
             self._on_announce(spec.spoken_text, is_night, force_tts)
         return ev
+
+    def _prune_dismissed(self) -> None:
+        if len(self._dismissed_ids) > MAX_DISMISSED_IDS:
+            live_ids = {e["id"] for e in self._events}
+            self._dismissed_ids.intersection_update(live_ids)
 
     def active_events(self) -> List[Dict[str, Any]]:
         now = int(time.time())
@@ -83,6 +99,7 @@ class EventEngine:
 
     def dismiss(self, event_id: str) -> bool:
         self._dismissed_ids.add(event_id)
+        self._prune_dismissed()
         return True
 
     def emit_test(self, kind: str = "x2d_finish", speak: bool = True) -> Dict[str, Any]:
@@ -124,11 +141,10 @@ class EventEngine:
 
 
 def _schedule_tts(text: str, is_night: bool, force: bool) -> None:
-    try:
-        loop = asyncio.get_running_loop()
-        loop.create_task(tts_announcer.speak(text, force=force, is_night=is_night))
-    except RuntimeError:
-        pass
+    spawn_background_task(
+        tts_announcer.speak(text, force=force, is_night=is_night),
+        name="tts-announce",
+    )
 
 
 event_engine = EventEngine(

@@ -3,7 +3,7 @@ import { motion } from 'framer-motion'
 import { ArrowLeft, Disc3, ExternalLink, Music2 } from 'lucide-react'
 import { DashboardData, EmbeddedAppTarget } from '../../types'
 import { useNavidromeLyrics } from '../../hooks/useNavidromeLyrics'
-import { formatSec } from '../../utils/format'
+import { buildEmbeddedAppTarget, formatAudioQuality, formatSec } from '../../utils/format'
 
 interface NavidromeVinylSceneProps {
   timeStr: string
@@ -126,7 +126,7 @@ export const NavidromeVinylScene: React.FC<NavidromeVinylSceneProps> = ({
             </div>
             <div className="flex items-center justify-center gap-2 pt-1 text-[11px] font-mono">
               <span className="px-2.5 py-0.5 rounded-full bg-sky-400/20 text-sky-200 border border-sky-300/25">
-                {[navi?.suffix, navi?.bitrate ? `${navi.bitrate}k` : ''].filter(Boolean).join(' · ') || 'Hi-Fi'}
+                {formatAudioQuality(navi?.suffix, navi?.bitrate)}
               </span>
               {navi?.player && (
                 <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-white/70">
@@ -157,12 +157,7 @@ export const NavidromeVinylScene: React.FC<NavidromeVinylSceneProps> = ({
             <span>{lyrics.synced ? '同步歌词 · LRC' : lyrics.lines.length ? '纯文本歌词' : '无损聆听'}</span>
             <button
               type="button"
-              onClick={() =>
-                onOpenApp({
-                  title: 'Navidrome 音乐库',
-                  url: data?.links?.navidrome || 'http://192.168.1.100:7006',
-                })
-              }
+              onClick={() => onOpenApp(buildEmbeddedAppTarget('navidrome', data?.links))}
               className="hover:text-white inline-flex items-center gap-1 transition"
             >
               <ExternalLink className="w-3 h-3" /> 打开 Navidrome
