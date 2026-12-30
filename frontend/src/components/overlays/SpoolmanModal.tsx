@@ -60,7 +60,7 @@ export const SpoolmanModal: React.FC<SpoolmanModalProps> = ({ data, onOpenFull, 
                   />
                   <div className="min-w-0">
                     <div className="text-xs font-medium truncate">{sp.name}</div>
-                    <div className="text-[10px] text-white/55 truncate">
+                    <div className="text-xs text-white/80 truncate">
                       {sp.vendor} · {sp.material}
                     </div>
                   </div>
@@ -71,7 +71,7 @@ export const SpoolmanModal: React.FC<SpoolmanModalProps> = ({ data, onOpenFull, 
                     style={{ width: `${pct}%`, backgroundColor: sp.color }}
                   />
                 </div>
-                <div className="flex justify-between text-[11px] font-mono text-white/75">
+                <div className="flex justify-between text-xs font-mono text-white/85">
                   <span>{ui.remaining(sp.remaining_g)}</span>
                   <span>{pct}%</span>
                 </div>

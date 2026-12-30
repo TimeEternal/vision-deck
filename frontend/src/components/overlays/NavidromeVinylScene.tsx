@@ -124,7 +124,7 @@ export const NavidromeVinylScene: React.FC<NavidromeVinylSceneProps> = ({
               {navi?.artist || '未知歌手'}
               {navi?.album ? ` · ${navi.album}` : ''}
             </div>
-            <div className="flex items-center justify-center gap-2 pt-1 text-[11px] font-mono">
+            <div className="flex items-center justify-center gap-2 pt-1 text-xs font-mono">
               <span className="px-2.5 py-0.5 rounded-full bg-sky-400/20 text-sky-200 border border-sky-300/25">
                 {formatAudioQuality(navi?.suffix, navi?.bitrate)}
               </span>
@@ -144,7 +144,7 @@ export const NavidromeVinylScene: React.FC<NavidromeVinylSceneProps> = ({
                   style={{ width: `${trackPct}%` }}
                 />
               </div>
-              <div className="flex justify-between text-[10px] font-mono text-white/55">
+              <div className="flex justify-between text-xs font-mono text-white/80">
                 <span>{formatSec(elapsedSec)}</span>
                 <span>{formatSec(trackDur)}</span>
               </div>
@@ -153,7 +153,7 @@ export const NavidromeVinylScene: React.FC<NavidromeVinylSceneProps> = ({
         </div>
 
         <div className="col-span-7 h-[74%] vision-glass rounded-[28px] p-6 xl:p-8 flex flex-col justify-between overflow-hidden">
-          <div className="flex items-center justify-between text-[11px] text-white/55 pb-2 border-b border-white/10">
+          <div className="flex items-center justify-between text-xs text-white/80 pb-2 border-b border-white/10">
             <span>{lyrics.synced ? '同步歌词 · LRC' : lyrics.lines.length ? '纯文本歌词' : '无损聆听'}</span>
             <button
               type="button"
@@ -166,7 +166,7 @@ export const NavidromeVinylScene: React.FC<NavidromeVinylSceneProps> = ({
 
           <div className="flex-1 overflow-y-auto lyrics-mask py-10 px-2 space-y-4">
             {loading ? (
-              <div className="h-full flex items-center justify-center text-sm text-white/50">
+              <div className="h-full flex items-center justify-center text-sm text-white/75">
                 正在加载歌词…
               </div>
             ) : lyrics.lines.length > 0 ? (
@@ -181,8 +181,8 @@ export const NavidromeVinylScene: React.FC<NavidromeVinylSceneProps> = ({
                         ? isActive
                           ? 'text-xl xl:text-2xl font-semibold text-white scale-[1.02] origin-left'
                           : idx < activeIndex
-                            ? 'text-sm xl:text-base text-white/35'
-                            : 'text-base xl:text-lg text-white/55'
+                            ? 'text-sm xl:text-base text-white/60'
+                            : 'text-base xl:text-lg text-white/75'
                         : 'text-base xl:text-lg text-white/80'
                     }`}
                   >
@@ -191,10 +191,10 @@ export const NavidromeVinylScene: React.FC<NavidromeVinylSceneProps> = ({
                 )
               })
             ) : (
-              <div className="h-full flex flex-col items-center justify-center text-center space-y-3 text-white/55">
-                <Disc3 className="w-10 h-10 text-sky-300/60" />
+              <div className="h-full flex flex-col items-center justify-center text-center space-y-3 text-white/80">
+                <Disc3 className="w-10 h-10 text-sky-300/80" />
                 <div className="text-sm">当前曲目暂无内嵌歌词</div>
-                <div className="text-xs text-white/40">点击背景任意处或按 Esc 返回战情总览</div>
+                <div className="text-xs text-white/75">点击背景任意处或按 Esc 返回战情总览</div>
               </div>
             )}
           </div>

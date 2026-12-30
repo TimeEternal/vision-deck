@@ -197,7 +197,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="w-[34%] max-w-[480px] min-w-[340px] flex flex-col justify-end gap-2.5 xl:gap-3.5 pb-0.5">
+              <div className="w-[36%] max-w-[500px] min-w-[360px] flex flex-col justify-end gap-3 xl:gap-4 pb-0.5">
                 <div className="flex justify-end text-xs tabular-nums">
                   {refreshFailed ? (
                     <button type="button" onClick={refresh}

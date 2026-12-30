@@ -140,7 +140,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
             <div>
               <h2 className="text-lg font-medium tracking-tight">VisionDeck v3.0 {preferences.title}</h2>
-              <p className="text-xs text-white/55 mt-0.5">
+              <p className="text-xs text-white/80 mt-0.5">
                 {preferences.description}
               </p>
             </div>
@@ -214,7 +214,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   disabled={!!testing}
                   onClick={runTestTts}
-                  className="px-3 py-1.5 rounded-full bg-sky-500/25 hover:bg-sky-500/35 text-sky-200 text-[11px] inline-flex items-center gap-1.5 transition"
+                  className="px-3 py-1.5 rounded-full bg-sky-500/25 hover:bg-sky-500/35 text-sky-100 text-xs inline-flex items-center gap-1.5 transition"
                 >
                   <Volume2 className="w-3.5 h-3.5" /> {preferences.voiceTest}
                 </button>
@@ -222,7 +222,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   disabled={!!testing}
                   onClick={() => runTestEvent('x2d_finish', preferences.printerDone)}
-                  className="px-3 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 text-[11px] inline-flex items-center gap-1.5 transition"
+                  className="px-3 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-100 text-xs inline-flex items-center gap-1.5 transition"
                 >
                   <Bell className="w-3 h-3" /> {preferences.testPrinter}
                 </button>
@@ -230,7 +230,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   disabled={!!testing}
                   onClick={() => runTestEvent('scale_weighin', preferences.weighIn)}
-                  className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white/85 text-[11px] inline-flex items-center gap-1.5 transition"
+                  className="px-3 py-1.5 rounded-full bg-white/12 hover:bg-white/22 text-white/90 text-xs inline-flex items-center gap-1.5 transition"
                 >
                   {preferences.testScale}
                 </button>
@@ -238,7 +238,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   disabled={!!testing}
                   onClick={() => runTestEvent('emby_new', preferences.newMovie)}
-                  className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white/85 text-[11px] inline-flex items-center gap-1.5 transition"
+                  className="px-3 py-1.5 rounded-full bg-white/12 hover:bg-white/22 text-white/90 text-xs inline-flex items-center gap-1.5 transition"
                 >
                   {preferences.testVideo}
                 </button>
@@ -252,7 +252,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <Camera className="w-3.5 h-3.5" /> {preferences.cameraSection}
                 </span>
                 {presence && (
-                  <span className="text-[11px] font-mono text-white/60">
+                  <span className="text-xs font-mono text-white/80">
                     {presence.active
                       ? preferences.cameraActivity(presence.motion_score, presence.idle_sec)
                       : presence.available

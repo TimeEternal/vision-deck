@@ -52,7 +52,7 @@ export const EmbyCinemaScene: React.FC<EmbyCinemaSceneProps> = ({
           <Film className="w-3.5 h-3.5" />
           <span>NOW PLAYING · EMBY 影院模式</span>
           {session.paused && (
-            <span className="ml-1 px-2 py-0.5 rounded-full bg-amber-400/25 text-amber-200 inline-flex items-center gap-1 text-[10px]">
+            <span className="ml-1 px-2 py-0.5 rounded-full bg-amber-400/25 text-amber-100 inline-flex items-center gap-1 text-xs">
               <Pause className="w-2.5 h-2.5" /> 已暂停
             </span>
           )}
@@ -96,7 +96,7 @@ export const EmbyCinemaScene: React.FC<EmbyCinemaSceneProps> = ({
             className="w-full h-full object-cover"
           />
           {session.quality && (
-            <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/20 text-[10px] font-mono tracking-wider text-emerald-200">
+            <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/25 text-xs font-mono tracking-wider text-emerald-100">
               {session.quality}
             </div>
           )}
@@ -137,7 +137,7 @@ export const EmbyCinemaScene: React.FC<EmbyCinemaSceneProps> = ({
           </div>
 
           {session.overview && (
-            <p className="text-xs xl:text-sm text-white/65 leading-relaxed max-w-2xl line-clamp-3">
+            <p className="text-xs xl:text-sm text-white/80 leading-relaxed max-w-2xl line-clamp-3">
               {session.overview}
             </p>
           )}
@@ -151,7 +151,7 @@ export const EmbyCinemaScene: React.FC<EmbyCinemaSceneProps> = ({
             </div>
             <div className="flex items-center justify-between text-xs xl:text-sm font-mono text-white/80">
               <span>{formatSec(pos)}</span>
-              <span className="text-white/55 text-[11px]">
+              <span className="text-white/80 text-xs">
                 {session.paused ? '已暂停' : `剩余 ${formatSec(remainingSec)}`}
               </span>
               <span>{formatSec(session.duration_sec)}</span>
@@ -166,7 +166,7 @@ export const EmbyCinemaScene: React.FC<EmbyCinemaSceneProps> = ({
             >
               <ExternalLink className="w-3.5 h-3.5 text-emerald-300" /> 打开 Emby 面板
             </button>
-            <span className="text-[11px] text-white/45">点击背景任意处或按 Esc 返回战情总览</span>
+            <span className="text-xs text-white/75">点击背景任意处或按 Esc 返回战情总览</span>
           </div>
         </div>
       </div>

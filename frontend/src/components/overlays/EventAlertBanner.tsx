@@ -83,13 +83,13 @@ export const EventAlertBanner: React.FC<EventAlertBannerProps> = ({
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-white truncate">{ev.title}</span>
                 {events.length > 1 && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/15 text-white/75 font-mono">
+                  <span className="text-xs px-1.5 py-0.5 rounded-full bg-white/15 text-white/90 font-mono">
                     +{events.length - 1}
                   </span>
                 )}
               </div>
               <div className="text-xs text-white/90 font-medium truncate mt-0.5">{ev.subtitle}</div>
-              {ev.detail && <div className="text-[11px] text-white/60 truncate mt-0.5">{ev.detail}</div>}
+              {ev.detail && <div className="text-xs text-white/80 truncate mt-0.5">{ev.detail}</div>}
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
@@ -98,7 +98,7 @@ export const EventAlertBanner: React.FC<EventAlertBannerProps> = ({
                   whileTap={{ scale: 0.94 }}
                   type="button"
                   onClick={() => onAction(ev)}
-                  className={`px-3 py-1.5 rounded-full text-[11px] font-medium transition hover:brightness-110 ${style.badge}`}
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition hover:brightness-110 ${style.badge}`}
                 >
                   {ev.action_label || '查看'}
                 </motion.button>

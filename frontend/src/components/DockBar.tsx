@@ -115,7 +115,7 @@ export const DockBar: React.FC<DockBarProps> = ({
         {presenceActive && (
           <div
             title={ui.presence}
-            className="px-2 py-1 rounded-full bg-emerald-400/15 text-emerald-300 flex items-center gap-1 text-[10px]"
+            className="px-2.5 py-1 rounded-full bg-emerald-400/18 text-emerald-200 flex items-center gap-1 text-xs"
           >
             <Camera className="w-3 h-3" />
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -168,7 +168,7 @@ export const DockBar: React.FC<DockBarProps> = ({
       </div>
 
       {currentWallpaper && (
-        <div className="absolute right-0 bottom-1 max-w-[16vw] truncate text-xs text-white/85 tracking-wide hidden xl:block">
+        <div className="absolute right-0 bottom-1 max-w-[23vw] truncate text-xs text-white/85 tracking-wide hidden xl:block">
           {currentWallpaper.source} · {currentWallpaper.location}
         </div>
       )}

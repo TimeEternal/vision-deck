@@ -48,7 +48,7 @@ export const HeroClock: React.FC<HeroClockProps> = ({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="vision-glass-subtle px-3 py-1 rounded-full text-[11px] text-amber-200/95 hover:bg-amber-400/20 transition inline-flex items-center gap-1.5"
+              className="vision-glass-subtle px-3 py-1 rounded-full text-xs text-amber-100 hover:bg-amber-400/20 transition inline-flex items-center gap-1.5"
             >
               <Sparkles className="w-3 h-3" />
               {ui.connectHa}
