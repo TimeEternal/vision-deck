@@ -1,3 +1,4 @@
+import { ui } from './strings'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, MotionConfig } from 'framer-motion'
 import { Sparkles } from 'lucide-react'
@@ -43,11 +44,11 @@ export default function App() {
   const openSettings = useCallback(() => setSettingsOpen(true), [])
   const blockedByModal = settingsOpen || !!embeddedApp
 
-  const { data, busyId, camTick, elapsedOffsetSec, refresh, toggleControl, toggleX2DLight } =
+  const { data, lastUpdate, refreshFailed, busyId, camTick, elapsedOffsetSec, refresh, toggleControl, toggleX2DLight } =
     useDashboard(showToast, openSettings)
 
   const wallpapers = useWallpapers(data?.prefs?.wallpaper_interval_min || 10, showToast)
-  const { activeBgUrl, prevBgUrl, bgFading } = useCrossfadeWallpaper(wallpapers.current?.url || null)
+  const { activeBgUrl, prevBgUrl, bgFading, shade } = useCrossfadeWallpaper(wallpapers.current?.url || null)
 
   const { mediaPlaying, enterImmersive, exitImmersive } = useImmersiveMedia({
     data,
@@ -145,7 +146,7 @@ export default function App() {
             style={{ backgroundImage: `url(${activeBgUrl})` }}
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/14 via-transparent to-black/22 pointer-events-none" />
+        <div className="absolute inset-0 wallpaper-shade pointer-events-none" style={{ opacity: shade }} />
 
         <Toaster
           position="top-center"
@@ -196,7 +197,19 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="w-[33%] max-w-[440px] min-w-[330px] flex flex-col justify-end gap-2.5 xl:gap-3.5 pb-0.5">
+              <div className="w-[34%] max-w-[480px] min-w-[340px] flex flex-col justify-end gap-2.5 xl:gap-3.5 pb-0.5">
+                <div className="flex justify-end text-xs tabular-nums">
+                  {refreshFailed ? (
+                    <button type="button" onClick={refresh}
+                      className="rounded-full bg-amber-950/90 px-4 py-2 text-amber-100">
+                      {lastUpdate ? ui.interrupted(lastUpdate.toLocaleTimeString()) : ui.connectionFailed} · {ui.retry}
+                    </button>
+                  ) : (
+                    <span className="rounded-full bg-slate-950/60 px-3 py-1">
+                      {lastUpdate ? ui.updated(lastUpdate.toLocaleTimeString()) : ui.connecting}
+                    </span>
+                  )}
+                </div>
                 <PrinterX2DCard
                   data={data}
                   amsList={amsList}

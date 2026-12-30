@@ -1,3 +1,4 @@
+import { ui } from '../strings'
 import React from 'react'
 import { motion } from 'framer-motion'
 import {
@@ -32,11 +33,11 @@ interface DockBarProps {
 }
 
 const DOCK_ITEMS: { id: DockTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'overview', label: '总览', icon: LayoutGrid },
-  { id: 'x2d', label: 'X2D 监控', icon: Video },
-  { id: 'spoolman', label: '耗材库', icon: Box },
-  { id: 'romm', label: '复古游戏', icon: Gamepad2 },
-  { id: 'wallpaper', label: '纯净壁纸', icon: ImageIcon },
+  { id: 'overview', label: ui.overview, icon: LayoutGrid },
+  { id: 'x2d', label: ui.printerTab, icon: Video },
+  { id: 'spoolman', label: ui.spools, icon: Box },
+  { id: 'romm', label: ui.games, icon: Gamepad2 },
+  { id: 'wallpaper', label: ui.wallpaper, icon: ImageIcon },
 ]
 
 export const DockBar: React.FC<DockBarProps> = ({
@@ -93,7 +94,7 @@ export const DockBar: React.FC<DockBarProps> = ({
             className="px-3.5 py-1.5 rounded-full text-xs flex items-center gap-1.5 bg-emerald-400/20 text-emerald-200 hover:bg-emerald-400/30 transition"
           >
             <Disc3 className="w-3.5 h-3.5 animate-spin" />
-            <span>沉浸播放</span>
+            <span>{ui.immersivePlayback}</span>
           </motion.button>
         )}
 
@@ -101,7 +102,7 @@ export const DockBar: React.FC<DockBarProps> = ({
           <motion.button
             type="button"
             whileTap={{ scale: 0.94 }}
-            onClick={() => onOpenApp({ title: 'AI 助手', url: aiUrl })}
+            onClick={() => onOpenApp({ title: ui.assistant, url: aiUrl })}
             className="px-3.5 py-1.5 rounded-full text-xs flex items-center gap-1.5 text-white/70 hover:text-white hover:bg-white/10 transition"
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
@@ -113,7 +114,7 @@ export const DockBar: React.FC<DockBarProps> = ({
 
         {presenceActive && (
           <div
-            title="摄像头人来亮屏感应运行中"
+            title={ui.presence}
             className="px-2 py-1 rounded-full bg-emerald-400/15 text-emerald-300 flex items-center gap-1 text-[10px]"
           >
             <Camera className="w-3 h-3" />
@@ -125,7 +126,7 @@ export const DockBar: React.FC<DockBarProps> = ({
           type="button"
           whileTap={{ scale: 0.88, rotate: 90 }}
           onClick={onNextWallpaper}
-          title="切换下一张 Bing/聚焦壁纸"
+          title={ui.nextWallpaper}
           className="w-8 h-8 rounded-full flex items-center justify-center text-white/70 hover:text-white hover:bg-white/12 transition"
         >
           <RefreshCw className="w-3.5 h-3.5" />
@@ -135,7 +136,7 @@ export const DockBar: React.FC<DockBarProps> = ({
           type="button"
           whileTap={{ scale: 0.9 }}
           onClick={onToggleNightMode}
-          title="切换夜间护眼极简时钟模式"
+          title={ui.nightMode}
           className={`w-8 h-8 rounded-full flex items-center justify-center transition ${
             nightModeActive
               ? 'bg-amber-400/25 text-amber-200'
@@ -149,7 +150,7 @@ export const DockBar: React.FC<DockBarProps> = ({
           type="button"
           whileTap={{ scale: 0.9 }}
           onClick={onSleepScreen}
-          title="立即熄屏（挥手或动鼠标唤醒）"
+          title={ui.sleep}
           className="w-8 h-8 rounded-full flex items-center justify-center text-white/70 hover:text-white hover:bg-white/12 transition"
         >
           <Moon className="w-3.5 h-3.5" />
@@ -159,7 +160,7 @@ export const DockBar: React.FC<DockBarProps> = ({
           type="button"
           whileTap={{ scale: 0.9 }}
           onClick={onOpenSettings}
-          title="设置"
+          title={ui.settings}
           className="w-8 h-8 rounded-full flex items-center justify-center text-white/70 hover:text-white hover:bg-white/12 transition"
         >
           <Settings className="w-3.5 h-3.5" />
@@ -167,7 +168,7 @@ export const DockBar: React.FC<DockBarProps> = ({
       </div>
 
       {currentWallpaper && (
-        <div className="absolute right-0 bottom-1 text-[11px] text-white/55 tracking-wide hidden md:block">
+        <div className="absolute right-0 bottom-1 max-w-[16vw] truncate text-xs text-white/85 tracking-wide hidden xl:block">
           {currentWallpaper.source} · {currentWallpaper.location}
         </div>
       )}

@@ -1,3 +1,4 @@
+import { ui } from '../strings'
 import React from 'react'
 import { Cloud, Heart, Home, Sparkles, Sun, Thermometer } from 'lucide-react'
 import { DashboardData } from '../types'
@@ -43,36 +44,36 @@ export const HeroClock: React.FC<HeroClockProps> = ({
               </>
             )}
           </div>
-          {!haConnected && (
+          {data && !haConnected && (
             <button
               type="button"
               onClick={onOpenSettings}
               className="vision-glass-subtle px-3 py-1 rounded-full text-[11px] text-amber-200/95 hover:bg-amber-400/20 transition inline-flex items-center gap-1.5"
             >
               <Sparkles className="w-3 h-3" />
-              点此填入 HA Token 即可实时接管全屋智能与拓竹 X2D
+              {ui.connectHa}
             </button>
           )}
         </div>
       </div>
 
       {/* Compact Environment + Huawei Health Frosted Pill */}
-      <div className="mt-2.5 xl:mt-3.5 inline-flex flex-wrap items-center gap-2.5 xl:gap-3 vision-glass-subtle px-3.5 py-1.5 rounded-full text-[11px] xl:text-xs text-white/90">
+      <div className="mt-2.5 xl:mt-3.5 inline-flex flex-wrap items-center gap-2.5 xl:gap-3 vision-glass-subtle px-3.5 py-1.5 rounded-full text-xs xl:text-sm text-white/90">
         <span className="inline-flex items-center gap-1.5">
           <Thermometer className="w-3.5 h-3.5 text-amber-300" />
-          客厅 {env?.living_temp != null ? `${env.living_temp}°C` : '--°C'} /{' '}
+          {ui.living} {env?.living_temp != null ? `${env.living_temp}°C` : '--°C'} /{' '}
           {env?.living_hum != null ? `${Math.round(env.living_hum)}%` : '--%'}
         </span>
         <span className="text-white/25">|</span>
         <span className="inline-flex items-center gap-1.5">
           <Home className="w-3.5 h-3.5 text-sky-300" />
-          房间 {env?.room2_temp != null ? `${env.room2_temp}°C` : '--°C'} /{' '}
+          {ui.room} {env?.room2_temp != null ? `${env.room2_temp}°C` : '--°C'} /{' '}
           {env?.room2_hum != null ? `${Math.round(env.room2_hum)}%` : '--%'}
         </span>
         <span className="text-white/25">|</span>
         <span className="inline-flex items-center gap-1.5">
           <Heart className="w-3.5 h-3.5 text-rose-400" />
-          华为健康 {health?.steps ? health.steps.toLocaleString() : '--'} 步
+          {ui.steps(health?.steps?.toLocaleString() ?? '--')}
           {health?.heart_rate ? ` · ${health.heart_rate} bpm` : ''}
           {health?.weight_kg != null ? ` · ${health.weight_kg.toFixed(1)}kg` : ''}
           {health?.body_fat_pct != null ? ` (${health.body_fat_pct.toFixed(1)}%)` : ''}

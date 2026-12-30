@@ -1,8 +1,11 @@
+import { ui } from '../strings'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DashboardData, SmartControl } from '../types'
 
 export function useDashboard(onNotify: (msg: string) => void, onNeedToken: () => void) {
   const [data, setData] = useState<DashboardData | null>(null)
+  const [lastUpdate, setLastUpdate] = useState<Date | null>(null)
+  const [refreshFailed, setRefreshFailed] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [camTick, setCamTick] = useState(0)
   const [elapsedOffsetSec, setElapsedOffsetSec] = useState(0)
@@ -16,14 +19,26 @@ export function useDashboard(onNotify: (msg: string) => void, onNeedToken: () =>
     const controller = new AbortController()
     abortRef.current = controller
     const seq = ++requestSeqRef.current
+    const timeout = setTimeout(() => {
+      if (seq === requestSeqRef.current && !controller.signal.aborted) {
+        controller.abort()
+        setRefreshFailed(true)
+      }
+    }, 15000)
     try {
       const r = await fetch('/api/dashboard', { signal: controller.signal })
-      if (r.ok && seq === requestSeqRef.current) {
-        setData(await r.json())
-        setElapsedOffsetSec(0)
-      }
+      if (!r.ok) throw new Error('Dashboard unavailable')
+      const snapshot = await r.json()
+      if (seq !== requestSeqRef.current || controller.signal.aborted) return
+      setData(snapshot)
+      setLastUpdate(new Date())
+      setRefreshFailed(false)
+      setElapsedOffsetSec(0)
     } catch {
-      // ignore aborted or transient network errors
+      if (!controller.signal.aborted && seq === requestSeqRef.current) setRefreshFailed(true)
+    } finally {
+      clearTimeout(timeout)
+      if (abortRef.current === controller) abortRef.current = null
     }
   }, [])
 
@@ -40,7 +55,9 @@ export function useDashboard(onNotify: (msg: string) => void, onNeedToken: () =>
 
   useEffect(() => {
     void refresh()
-    const timer = setInterval(() => void refresh(), 4000)
+    const timer = setInterval(() => {
+      if (!abortRef.current) void refresh()
+    }, 4000)
     const timers = pendingTimersRef.current
     return () => {
       clearInterval(timer)
@@ -72,7 +89,7 @@ export function useDashboard(onNotify: (msg: string) => void, onNeedToken: () =>
     async (ctrl: SmartControl) => {
       if (!haConnected) {
         onNeedToken()
-        onNotify('请先填入 HA 长期访问令牌即可点击控制家电')
+        onNotify(ui.haRequired)
         return
       }
       if (!ctrl.controllable || !ctrl.entity_id) return
@@ -87,13 +104,13 @@ export function useDashboard(onNotify: (msg: string) => void, onNeedToken: () =>
         })
         if (!r.ok) {
           const err = await r.json().catch(() => ({}))
-          onNotify(err.detail || '控制指令失败')
+          onNotify(err.detail || ui.commandFailed)
         } else {
-          onNotify(`${ctrl.name} 指令已发送`)
+          onNotify(ui.sent(ctrl.name))
           scheduleRefresh(600)
         }
       } catch {
-        onNotify('网络异常，控制指令发送失败')
+        onNotify(ui.commandNetworkError)
       } finally {
         setBusyId(null)
       }
@@ -115,14 +132,14 @@ export function useDashboard(onNotify: (msg: string) => void, onNeedToken: () =>
       })
       if (!r.ok) {
         const err = await r.json().catch(() => ({}))
-        onNotify(err.detail || '仓灯控制失败')
+        onNotify(err.detail || ui.lightFailed)
       } else {
         scheduleRefresh(500)
       }
     } catch {
-      onNotify('网络异常，仓灯控制失败')
+      onNotify(ui.lightNetworkError)
     }
   }, [haConnected, x2dLightId, x2dLightOn, onNotify, scheduleRefresh])
 
-  return { data, busyId, camTick, elapsedOffsetSec, refresh, toggleControl, toggleX2DLight }
+  return { data, lastUpdate, refreshFailed, busyId, camTick, elapsedOffsetSec, refresh, toggleControl, toggleX2DLight }
 }

@@ -1,3 +1,4 @@
+import { ui } from '../strings'
 import React from 'react'
 import { ChevronRight, Disc3, Film, Maximize2, Music, Pause } from 'lucide-react'
 import { DashboardData, EmbeddedAppTarget } from '../types'
@@ -22,6 +23,8 @@ export const MediaDownloadsCard: React.FC<MediaDownloadsCardProps> = ({
   onEnterImmersive,
 }) => {
   const embySession = data?.emby?.session || null
+  const qbit = data?.qbit?.connected ? data.qbit : null
+  const library = data?.emby?.connected ? data.emby : null
   const naviPlaying = !!data?.navidrome?.playing
 
   const openNavidrome = () => onOpenApp(buildEmbeddedAppTarget('navidrome', data?.links))
@@ -43,27 +46,26 @@ export const MediaDownloadsCard: React.FC<MediaDownloadsCardProps> = ({
             <Music className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-sky-300" />
           )}
           <span>
-            {embySession ? 'Emby 正在播放' : naviPlaying ? 'Navidrome 正在播放' : '影音与下载'}
+            {embySession ? ui.playingEmby : naviPlaying ? ui.playingMusic : ui.media}
           </span>
           {(embySession || naviPlaying) && (
             <button
               type="button"
               onClick={onEnterImmersive}
-              title="进入全屏沉浸播放"
+              title={ui.immersive}
               className="px-2 py-0.5 rounded-full bg-white/12 hover:bg-white/22 text-[10px] text-white/90 inline-flex items-center gap-1 transition"
             >
-              <Maximize2 className="w-2.5 h-2.5" /> 沉浸屏
+              <Maximize2 className="w-2.5 h-2.5" /> {ui.immersiveLabel}
             </button>
           )}
         </div>
-        <div className="flex items-center gap-1.5 text-[10px] xl:text-[11px] font-mono text-white/65">
-          <span className="text-emerald-300">
-            {data?.qbit?.connected ? `${data.qbit.seeding} 种` : 'qBit'}
-          </span>
-          <span className="text-white/30">·</span>
-          <span>
-            ↑{data?.qbit?.up_mb?.toFixed(1) ?? '0.0'} ↓{data?.qbit?.dl_mb?.toFixed(1) ?? '0.0'}
-          </span>
+        <div className="text-xs font-mono text-white/80">
+          {qbit ? (
+            <span title={ui.speeds}>
+              ↑{qbit.up_mb?.toFixed(1) ?? '--'} ↓{qbit.dl_mb?.toFixed(1) ?? '--'}
+              {qbit.seeding != null && <span className="text-emerald-200"> · {ui.seeding(qbit.seeding)}</span>}
+            </span>
+          ) : (data ? ui.qbitOffline : ui.waiting)}
         </div>
       </div>
 
@@ -89,7 +91,7 @@ export const MediaDownloadsCard: React.FC<MediaDownloadsCardProps> = ({
                 </span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 shrink-0 inline-flex items-center gap-1">
                   {embySession.paused && <Pause className="w-2.5 h-2.5" />}
-                  {embySession.paused ? '已暂停' : embySession.device}
+                  {embySession.paused ? ui.paused : embySession.device}
                 </span>
               </div>
               {embySession.subtitle && (
@@ -119,7 +121,7 @@ export const MediaDownloadsCard: React.FC<MediaDownloadsCardProps> = ({
               <Disc3 className="w-3.5 h-3.5 text-sky-300 shrink-0" />
               {naviPlaying
                 ? `${data?.navidrome?.title} — ${data?.navidrome?.artist}`
-                : 'Navidrome · 未在播放'}
+                : ui.musicIdle}
             </span>
             <ChevronRight className="w-3.5 h-3.5 text-white/45 shrink-0" />
           </button>
@@ -164,7 +166,7 @@ export const MediaDownloadsCard: React.FC<MediaDownloadsCardProps> = ({
                 <span className="px-1.5 py-0.5 rounded bg-sky-400/15 text-sky-200">
                   {formatAudioQuality(data?.navidrome?.suffix, data?.navidrome?.bitrate)}
                 </span>
-                <span>时长 {formatSec(data?.navidrome?.duration)}</span>
+                <span>{ui.duration(formatSec(data?.navidrome?.duration))}</span>
               </div>
             </div>
           </button>
@@ -176,7 +178,7 @@ export const MediaDownloadsCard: React.FC<MediaDownloadsCardProps> = ({
           >
             <span className="inline-flex items-center gap-1.5 text-white/80 truncate">
               <Film className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-              Emby · {data?.emby?.movies ?? 0} 电影 / {data?.emby?.series ?? 0} 剧集
+              {ui.library(library?.movies ?? '--', library?.series ?? '--')}
             </span>
             <ChevronRight className="w-3.5 h-3.5 text-white/45 shrink-0" />
           </button>
@@ -193,11 +195,10 @@ export const MediaDownloadsCard: React.FC<MediaDownloadsCardProps> = ({
               <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-sky-300/95">
                 <Disc3 className="w-3.5 h-3.5" /> Navidrome
               </span>
-              <span className="text-[10px] text-white/40">空闲</span>
             </div>
             <div className="mt-2">
-              <div className="text-xs font-medium text-white/80">未在播放</div>
-              <div className="text-[10px] text-white/45 mt-0.5">点击打开无损音乐库</div>
+              <div className="text-xs font-medium text-white/80">{!data ? ui.waiting : data?.navidrome?.connected ? ui.notPlaying : ui.disconnected}</div>
+              <div className="text-[10px] text-white/75 mt-0.5">{ui.openMusic}</div>
             </div>
           </button>
 
@@ -210,12 +211,11 @@ export const MediaDownloadsCard: React.FC<MediaDownloadsCardProps> = ({
               <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-300/95">
                 <Film className="w-3.5 h-3.5" /> Emby
               </span>
-              <span className="text-[10px] text-white/40">空闲</span>
             </div>
             <div className="mt-2">
-              <div className="text-xs font-medium text-white/80">未在播放</div>
-              <div className="text-[10px] text-white/50 mt-0.5 font-mono">
-                {data?.emby?.movies ? `${data.emby.movies}影 · ${data.emby.series ?? 0}剧` : '点击打开影音库'}
+              <div className="text-xs font-medium text-white/80">{!data ? ui.waiting : library ? ui.notPlaying : ui.disconnected}</div>
+              <div className="text-[10px] text-white/75 mt-0.5 font-mono">
+                {library?.movies != null ? ui.movieCount(library.movies, library.series ?? '--') : ui.openVideo}
               </div>
             </div>
           </button>

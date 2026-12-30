@@ -1,17 +1,9 @@
+import { ui } from '../strings'
 import React, { useId } from 'react'
 
 interface SparklineProps {
   points: { rx: number; tx: number }[]
 }
-
-const FALLBACK_POINTS = [
-  { rx: 0.4, tx: 0.2 },
-  { rx: 0.6, tx: 0.25 },
-  { rx: 0.45, tx: 0.3 },
-  { rx: 0.8, tx: 0.35 },
-  { rx: 0.55, tx: 0.22 },
-  { rx: 0.7, tx: 0.3 },
-]
 
 function sanitizeMetric(val: number): number {
   return Number.isFinite(val) && val > 0 ? val : 0
@@ -21,7 +13,10 @@ export const Sparkline: React.FC<SparklineProps> = ({ points }) => {
   const gradId = useId()
   const w = 180
   const h = 42
-  const data = (points && points.length > 1 ? points : FALLBACK_POINTS).map((pt) => ({
+  if (points.length < 2) {
+    return <div className="flex h-10 items-center justify-center text-xs text-white/75">{ui.trafficWaiting}</div>
+  }
+  const data = points.map((pt) => ({
     rx: sanitizeMetric(pt.rx),
     tx: sanitizeMetric(pt.tx),
   }))
@@ -43,7 +38,7 @@ export const Sparkline: React.FC<SparklineProps> = ({ points }) => {
   const rxArea = `${rxPath} L${w},${h} L0,${h} Z`
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-10 overflow-visible">
+    <svg role="img" aria-label={ui.trafficTrend} viewBox={`0 0 ${w} ${h}`} className="w-full h-10 overflow-visible">
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.32" />
@@ -66,7 +61,7 @@ export const Sparkline: React.FC<SparklineProps> = ({ points }) => {
         strokeWidth="1.4"
         strokeLinecap="round"
         strokeLinejoin="round"
-        strokeOpacity="0.88"
+        strokeDasharray="4 2"
       />
     </svg>
   )

@@ -1,3 +1,4 @@
+import { ui } from '../../strings'
 import React from 'react'
 import { Sparkles, X } from 'lucide-react'
 import { EmbeddedAppTarget } from '../../types'
@@ -10,7 +11,7 @@ interface EmbeddedAppModalProps {
 
 export const EmbeddedAppModal: React.FC<EmbeddedAppModalProps> = ({ target, onClose }) => {
   return (
-    <GlassModal
+    <GlassModal label={target.title}
       backdropClassName="z-40 bg-black/60 backdrop-blur-lg p-5"
       panelClassName="w-full h-full max-w-6xl max-h-[88vh] rounded-[26px] overflow-hidden flex flex-col"
     >
@@ -24,7 +25,7 @@ export const EmbeddedAppModal: React.FC<EmbeddedAppModalProps> = ({ target, onCl
           onClick={onClose}
           className="px-4 py-1.5 rounded-full bg-white/18 hover:bg-white/28 text-xs font-medium flex items-center gap-1.5 transition"
         >
-          <X className="w-3.5 h-3.5" /> 关闭并返回总览 (Esc)
+          <X className="w-3.5 h-3.5" /> {ui.returnHome}
         </button>
       </div>
       <iframe

@@ -1,3 +1,4 @@
+import { ui } from '../strings'
 import React from 'react'
 import { Network, Server, Wifi } from 'lucide-react'
 import { DashboardData } from '../types'
@@ -8,10 +9,10 @@ interface InfrastructureCardProps {
 }
 
 export const InfrastructureCard: React.FC<InfrastructureCardProps> = ({ data }) => {
-  const syn = data?.ha?.synology
+  const syn = data?.ha?.connected ? data.ha.synology : undefined
   const ax6 = data?.ha?.ax6
 
-  const hostLabel = data?.pve?.connected ? 'PVE-8505' : 'SA6400 宿主机'
+  const hostLabel = data?.pve?.connected ? 'PVE-8505' : data?.netdata?.connected ? 'Netdata' : syn ? ui.nasHost : ui.host
   const hostCpu = data?.pve?.connected
     ? data.pve.cpu_pct
     : data?.netdata?.connected
@@ -21,7 +22,7 @@ export const InfrastructureCard: React.FC<InfrastructureCardProps> = ({ data }) 
     ? data.pve.ram_used_gb
     : data?.netdata?.connected
       ? data.netdata.ram_used_gb
-      : syn?.ram_total_mb && syn?.ram_avail_mb
+      : syn?.ram_total_mb && syn.ram_avail_mb != null
         ? Number(((syn.ram_total_mb - syn.ram_avail_mb) / 1024).toFixed(1))
         : null
   const hostRamTotal = data?.pve?.connected
@@ -30,31 +31,32 @@ export const InfrastructureCard: React.FC<InfrastructureCardProps> = ({ data }) 
       ? data.netdata.ram_total_gb
       : syn?.ram_total_mb
         ? Number((syn.ram_total_mb / 1024).toFixed(0))
-        : 24
+        : null
 
-  const hasDown = !!(data?.kuma?.down && data.kuma.down.length > 0)
+  const kuma = data?.kuma
+  const network = data?.netdata?.connected ? data.netdata : null
+  const { up, total } = kuma ?? {}
+  const monitored = kuma?.connected && total != null && total > 0 && up != null
+  const hasDown = monitored && (up < total || !!kuma.down?.length)
+  const status = monitored ? ui.online(up, total) : !data ? ui.waiting : kuma?.connected ? ui.noMonitors : ui.kumaOffline
 
   return (
     <div className="vision-glass rounded-[22px] p-3 xl:p-4">
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2 text-xs xl:text-sm font-medium">
           <Server className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-sky-300" />
-          <span>PVE 与网络</span>
+          <span>{ui.network}</span>
         </div>
-        <div className="flex items-center gap-2 text-[11px]">
+        <div className="flex items-center gap-2 text-xs">
           <span
-            title={hasDown ? `离线: ${data!.kuma.down!.join(', ')}` : '全部在线'}
-            className={`inline-flex items-center gap-1 ${hasDown ? 'text-amber-300' : 'text-emerald-300'}`}
+            title={kuma?.down?.length ? ui.offline + kuma.down.join('、') : status}
+            className={`inline-flex items-center gap-1.5 ${!monitored ? 'text-white/80' : hasDown ? 'text-amber-200' : 'text-emerald-200'}`}
           >
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                hasDown ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'
-              }`}
-            />
-            {data?.kuma?.connected ? `${data.kuma.up}/${data.kuma.total} 在线` : 'Kuma 就绪'}
+            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+            {status}
           </span>
-          {data?.docker?.connected && (
-            <span className="text-white/55">· {data.docker.running} 容器</span>
+          {data?.docker?.connected && data.docker.running != null && (
+            <span className="text-white/55">· {ui.containers(data.docker.running)}</span>
           )}
         </div>
       </div>
@@ -65,38 +67,38 @@ export const InfrastructureCard: React.FC<InfrastructureCardProps> = ({ data }) 
           <b className="font-mono text-white">{hostCpu != null ? `${hostCpu}%` : '--'}</b>
         </span>
         <span className="font-mono text-white/75">
-          RAM {hostRamUsed != null ? `${hostRamUsed}/${hostRamTotal}G` : '--'}
+          RAM {hostRamUsed != null && hostRamTotal != null ? `${hostRamUsed}/${hostRamTotal}G` : '--'}
         </span>
       </div>
       <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mb-3">
         <div
           className="h-full rounded-full bg-gradient-to-r from-sky-400 to-indigo-400 transition-all duration-700"
-          style={{ width: `${Math.min(100, hostCpu || 10)}%` }}
+          style={{ width: `${Math.min(100, hostCpu ?? 0)}%` }}
         />
       </div>
 
       <div className="grid grid-cols-12 gap-2 items-center">
-        <div className="col-span-6 space-y-1 text-[11px]">
+        <div className="col-span-6 space-y-1 text-xs">
           <div className="flex items-center gap-1.5 text-white/85 font-mono">
             <Network className="w-3.5 h-3.5 text-sky-300 shrink-0" />
             <span>
-              ↑{data?.netdata?.up_mb?.toFixed(1) ?? '0.0'} / ↓
-              {data?.netdata?.down_mb?.toFixed(1) ?? '0.0'} MB/s
+              <span className="text-emerald-200">↑{network?.up_mb?.toFixed(1) ?? '—'}</span>
+              <span className="text-sky-200">↓{network?.down_mb?.toFixed(1) ?? '—'}</span> MB/s
             </span>
           </div>
-          <div className="flex items-center gap-1.5 text-white/60">
+          <div className="flex items-center gap-1.5 text-white/80">
             <Wifi className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
             <span>
-              {ax6?.clients
-                ? `AX6 Mesh · ${ax6.clients} 设备在线`
+              {ax6?.online && ax6.clients != null
+                ? ui.devices(ax6.clients)
                 : syn?.upload_kb != null
-                  ? `NAS 上传 ${(syn.upload_kb / 1024).toFixed(1)} MB/s`
-                  : 'ImmortalWrt · 192.168.1.1'}
+                  ? ui.nasUpload((syn.upload_kb / 1024).toFixed(1))
+                  : ui.noNetwork}
             </span>
           </div>
         </div>
         <div className="col-span-6">
-          <Sparkline points={data?.netdata?.net_history || []} />
+          <Sparkline points={network?.net_history || []} />
         </div>
       </div>
     </div>

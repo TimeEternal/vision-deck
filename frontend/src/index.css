@@ -27,9 +27,9 @@
       rgba(255, 255, 255, 0.06) 52%,
       rgba(255, 255, 255, 0.09) 100%
     ),
-    rgba(22, 28, 38, 0.14);
-  backdrop-filter: blur(15px) saturate(125%) brightness(1.04);
-  -webkit-backdrop-filter: blur(15px) saturate(125%) brightness(1.04);
+    rgba(9, 19, 36, 0.52);
+  backdrop-filter: blur(15px) saturate(125%) brightness(0.8);
+  -webkit-backdrop-filter: blur(15px) saturate(125%) brightness(0.8);
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow:
     0 18px 42px -10px rgba(0, 0, 0, 0.28),
@@ -69,9 +69,9 @@
       rgba(255, 255, 255, 0.15) 0%,
       rgba(255, 255, 255, 0.07) 100%
     ),
-    rgba(22, 28, 38, 0.14);
-  backdrop-filter: blur(14px) saturate(125%) brightness(1.04);
-  -webkit-backdrop-filter: blur(14px) saturate(125%) brightness(1.04);
+    rgba(9, 19, 36, 0.52);
+  backdrop-filter: blur(14px) saturate(125%) brightness(0.8);
+  -webkit-backdrop-filter: blur(14px) saturate(125%) brightness(0.8);
   border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow:
     0 8px 24px rgba(0, 0, 0, 0.18),
@@ -200,3 +200,26 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
 }
 
+
+.wallpaper-shade {
+  background: linear-gradient(165deg, #020917 0%, rgb(2 9 23 / 42%) 43%, #030b1b 100%);
+  transition: opacity 1.25s ease;
+}
+#root :focus-visible {
+  outline: 2px solid #bae6fd;
+  outline-offset: 2px;
+}
+#root [role="dialog"] {
+  background-color: rgb(12 22 40 / 90%);
+}
+.vision-dock button {
+  min-height: 36px;
+  min-width: 36px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wallpaper-layer, .wallpaper-shade, .vision-pill, .animate-pulse, .animate-spin {
+    animation: none !important;
+    transition: none !important;
+  }
+  .wallpaper-layer { opacity: 1; }
+}

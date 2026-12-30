@@ -45,7 +45,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
   onChange,
 }) => (
   <label className="block">
-    <span className="text-xs text-white/60">{label}</span>
+    <span className="text-xs text-white/80">{label}</span>
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
@@ -80,7 +80,7 @@ export const NumberField: React.FC<NumberFieldProps> = ({
   onChange,
 }) => (
   <label className="block">
-    <span className="text-xs text-white/60">{label}</span>
+    <span className="text-xs text-white/80">{label}</span>
     <input
       type="number"
       min={min}
@@ -112,7 +112,7 @@ export const RangeField: React.FC<RangeFieldProps> = ({
   onChange,
 }) => (
   <label className="block">
-    <span className="text-xs text-white/60">{label}</span>
+    <span className="text-xs text-white/80">{label}</span>
     <input
       type="range"
       min={min}
@@ -138,7 +138,7 @@ export const TextField: React.FC<TextFieldProps> = ({
   onChange,
 }) => (
   <label className="block">
-    <span className="text-xs text-white/60">{label}</span>
+    <span className="text-xs text-white/80">{label}</span>
     <input
       type={type}
       value={value}
