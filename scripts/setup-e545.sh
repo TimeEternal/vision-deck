@@ -92,6 +92,7 @@ unclutter -idle 3 -root &
 # 启动 GPU 加速无边框全屏 Chromium
 exec chromium \
   --kiosk \
+  --password-store=basic \
   --noerrdialogs \
   --disable-infobars \
   --disable-session-crashed-bubble \
