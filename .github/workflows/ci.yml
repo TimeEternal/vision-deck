@@ -84,7 +84,7 @@ jobs:
           args: --latest --strip header
         env:
           OUTPUT: cliff-notes.md
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.server_url == 'https://github.com' && secrets.GITHUB_TOKEN || '' }}
 
       - name: Generate Changelog (Rolling Latest)
         if: "!startsWith(github.ref, 'refs/tags/v')"
@@ -94,7 +94,7 @@ jobs:
           args: --unreleased --strip header
         env:
           OUTPUT: cliff-notes.md
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.server_url == 'https://github.com' && secrets.GITHUB_TOKEN || '' }}
 
       - name: Assemble Release Notes
         run: |
@@ -117,7 +117,7 @@ jobs:
           cat release-notes.md
 
       - name: Update Rolling "latest" Release (manual dispatch)
-        if: "!startsWith(github.ref, 'refs/tags/v')"
+        if: github.server_url == 'https://github.com' && !startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
           tag_name: latest
@@ -128,9 +128,81 @@ jobs:
           make_latest: true
 
       - name: Publish Versioned GitHub Release (on v* tag)
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.server_url == 'https://github.com' && startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
           body_path: release-notes.md
           files: release-out/*
           make_latest: true
+
+      - name: Publish Release to Gitea
+        if: github.server_url != 'https://github.com'
+        env:
+          GITEA_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          API_URL: ${{ github.api_url }}
+          REPO: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+          IS_TAG: ${{ startsWith(github.ref, 'refs/tags/v') }}
+          SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, urllib.error, urllib.request
+
+          api = os.environ["API_URL"].rstrip("/")
+          repo = os.environ["REPO"]
+          token = os.environ["GITEA_TOKEN"]
+          is_tag = os.environ["IS_TAG"].lower() == "true"
+          tag = os.environ["REF_NAME"] if is_tag else "latest"
+          name = os.environ["REF_NAME"] if is_tag else "Latest Build (VisionDeck)"
+          sha = os.environ["SHA"]
+          asset_path = "release-out/VisionDeck-frontend-dist.tar.gz"
+          asset_name = os.path.basename(asset_path)
+
+          with open("release-notes.md", "r", encoding="utf-8") as f:
+              body = f.read()
+
+          headers = {
+              "Authorization": f"token {token}",
+              "Accept": "application/json",
+              "Content-Type": "application/json",
+          }
+
+          def req(method, url, payload=None):
+              data = json.dumps(payload).encode("utf-8") if payload is not None else None
+              r = urllib.request.Request(url, data=data, headers=headers, method=method)
+              with urllib.request.urlopen(r, timeout=30) as resp:
+                  raw = resp.read().decode("utf-8")
+                  return json.loads(raw) if raw else None
+
+          try:
+              rel = req("GET", f"{api}/repos/{repo}/releases/tags/{tag}")
+              rel_id = rel["id"]
+              print(f"Updating existing Gitea release id={rel_id} tag={tag}")
+              req("PATCH", f"{api}/repos/{repo}/releases/{rel_id}", {"name": name, "body": body})
+              assets = req("GET", f"{api}/repos/{repo}/releases/{rel_id}/assets") or []
+              for a in assets:
+                  if a.get("name") == asset_name:
+                      req("DELETE", f"{api}/repos/{repo}/releases/{rel_id}/assets/{a['id']}")
+                      print(f"Deleted old asset id={a['id']}")
+          except urllib.error.HTTPError as e:
+              if e.code != 404:
+                  raise
+              print(f"Creating Gitea release tag={tag}")
+              rel = req(
+                  "POST",
+                  f"{api}/repos/{repo}/releases",
+                  {"tag_name": tag, "target_commitish": sha, "name": name, "body": body},
+              )
+              rel_id = rel["id"]
+
+          subprocess.run(
+              [
+                  "curl", "-fsS", "-X", "POST",
+                  "-H", f"Authorization: token {token}",
+                  "-F", f"attachment=@{asset_path}",
+                  f"{api}/repos/{repo}/releases/{rel_id}/assets?name={asset_name}",
+              ],
+              check=True,
+          )
+          print(f"Uploaded {asset_name} to release id={rel_id} ({tag})")
+          PY
